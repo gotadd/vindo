@@ -6,6 +6,9 @@ state.lit=Array.from({length:8},(_,i)=>state.lit?.[i]===true);
 state.won=state.won===true&&state.lit.every(Boolean);
 if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
 if(!Array.isArray(state.opened))state.opened=[];
+state.tideHeart=state.tideHeart===true;
+state.shellAwake=!state.tideHeart&&state.shellAwake===true;
+function maxHP(){return state.tideHeart?6:5}
 const partial=state.puzzles||{};
 function save(){
  state.puzzles={
@@ -16,7 +19,7 @@ function save(){
  };
  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
 }
-let play=false,hp=5,yaw=0,pitch=.35,vy=0,t=0,last=0,attack=0,inv=0,held=null,seq=0,until=0,muted=false,audio,near,zone=0,walking=false;
+let play=false,hp=maxHP(),yaw=0,pitch=.35,vy=0,t=0,last=0,attack=0,inv=0,held=null,seq=0,until=0,muted=false,audio,near,zone=0,walking=false;
 const keys={},things=[],foes=[],bits=[],loot=[],dist=(x,z)=>hypot(pos.x-x,pos.z-z),count=()=>state.lit.filter(Boolean).length;
 function tone(f,d=.15,delay=0){
  if(!audio||muted)return;let a=audio.createOscillator(),g=audio.createGain(),s=audio.currentTime+delay;a.type='sine';a.frequency.value=f;g.gain.setValueAtTime(.085,s);g.gain.exponentialRampToValueAtTime(.0001,s+d);a.connect(g).connect(audio.destination);a.start(s);a.stop(s+d)
@@ -31,14 +34,56 @@ ball(sunSeed,seedGlow,0,0,0,.28,.31,.28);
 for(let i=0;i<6;i++)ball(sunSeed,luminous(gold),.34*cos(i*PI/3),0,.34*sin(i*PI/3),.033,.059,.033,0);
 ball(windPearl,luminous(0x22edff),0,0,0,.115);
 const breeze=ring(windPearl,0,0,0,.93,luminous(0xbcffff));breeze.scale.set(.23,.18,.18);
+// A tiny companion with a sprite halo avoids a moving light on mobile GPUs.
+function makeTideLantern(){
+ const lantern=group(scene),frame=group(lantern);
+ for(const side of [-1,1]){
+  cyl(frame,gold,0,side*.195,0,.173,.173,.045,8);
+  cyl(frame,ink,0,side*.23,0,side>0?.075:.16,side>0?.16:.075,.07,8);
+ }
+ for(let i=0;i<4;i++)cyl(frame,gold,.152*cos(i*PI/2),0,.152*sin(i*PI/2),.016,.016,.38,5);
+ mesh(frame,new T.TorusGeometry(.072,.014,5,12),gold,0,.324,0,1,1,1);
+ // A slender cap and bead anchor the glass body.
+ ball(frame,gold,0,-.283,0,.042,.062,.042);
+ batch(frame);
+ const glass=new T.MeshBasicMaterial({color:0x42ffea});
+ ball(lantern,glass,0,0,0,.167,.207,.167);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const pen=canvas.getContext('2d'),glow=pen.createRadialGradient(32,32,1,32,32,32);
+ glow.addColorStop(0,'#e5ffff');glow.addColorStop(.33,'#20ffdc91');glow.addColorStop(1,'#08d1ff00');
+ pen.fillStyle=glow;pen.fillRect(0,0,64,64);
+ const halo=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));
+ lantern.add(halo);
+ lantern.visible=false;
+ return {lantern,halo}
+}
+const {lantern,halo}=makeTideLantern();
+let lanternFlare=0;
+function followLantern(dt){
+ if(!lantern.visible)return;
+ lanternFlare=Math.max(0,lanternFlare-dt);
+ const flash=lanternFlare/1.5,side=1.04+.095*sin(t*1.7),back=.29+.13*cos(t*1.9);
+ lantern.position.set(pos.x+side*cos(yaw)+back*sin(yaw),pos.y+1.53+.15*sin(t*3.1)+flash*.94,pos.z-side*sin(yaw)+back*cos(yaw));
+ lantern.rotation.set(.11*sin(t*1.8),yaw+.5*sin(t*1.47)+flash*PI*2,.15*cos(t*2.7));
+ lantern.scale.setScalar(1+flash*.59);halo.scale.setScalar(1.13+.16*sin(t*4.3)+flash*.95);
+ halo.material.opacity=.77+.13*sin(t*3.1)+flash*.1
+}
+function awardTideHeart(){
+ if(state.tideHeart)return;
+ state.tideHeart=true;state.shellAwake=false;hp=Math.min(maxHP(),hp+1);
+ lanternFlare=1.5;refresh();followLantern(0);save();
+ const {x,y,z}=lantern.position;
+ spark(x,z,0x24ffdf,y);spark(pos.x,pos.z,0xffdb79,pos.y+1.3);
+ [523,659,784,1047,1319].forEach((f,i)=>tone(f,.83,.115*i))
+}
 function pulseRadius(){return state.lit[5]?4.7:3.5}
 function refresh(){
- sunSeed.visible=state.lit[4];windPearl.visible=state.lit[5];
+ lantern.visible=state.tideHeart;sunSeed.visible=state.lit[4];windPearl.visible=state.lit[5];
  gems.forEach((g,i)=>{g.material.color.setHex(state.lit[i]?0x5dfff1:0x525675);g.material.emissive.setHex(state.lit[i]?0x18a899:0)});
  plate.material.color.setHex(state.lit[2]?teal:ink);
  bells.forEach((b,i)=>b.material.color.setHex([2,1,3][i]<=seq||state.lit[0]?teal:ink));
  beacon.material.color.setHex(state.won?0xfff991:0x386788);beam.visible=state.won;
- $('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
+ $('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(maxHP()-hp)
 }
 function light(i){if(state.lit[i])return;state.lit[i]=true;let v=gems[i].position;spark(v.x,v.z,teal);[440,554,659,880].forEach((f,j)=>tone(f,.52,j*.11));refresh();save()}
 function prop(x,z,rock=false){
@@ -121,7 +166,7 @@ for(let [x,z] of islands.slice(4)){prop(x-3.5,z+2,true);prop(x+3.7,z+2.6);prop(x
 for(let m of foes)if(state.lit[m.king?6:1]){m.h=0;m.o.visible=m.s.visible=false}
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
 function pulse(){
- if(!play||attack>0)return;attack=.52;rescue();storm.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
+ if(!play||attack>0)return;attack=.52;rescue();storm.pulse();shellQuest.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
  for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<pulseRadius()-.15){
  a.o.visible=false;spark(a.x,a.z,0xff854e);drop(a.x,a.z,2);state.opened.push(a.id);tone(610);save()}
  for(let m of foes){let {x,z}=m.o.position;if(m.h&&dist(x,z)<pulseRadius()){m.h--;m.cool=.48;spark(x,z,0xb799ff);tone(480);
@@ -153,7 +198,7 @@ function winLevel(){
  [330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));menu(true)
 }
 function retryLevel(){
- storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=5;inv=1.65;
+ storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=maxHP();inv=1.65;
  pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
  state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
  for(let a of things){a.x=a.homeX;a.z=a.homeZ;a.o.position.set(a.x,0,a.z);a.lock=false;a.o.visible=true}
@@ -166,7 +211,8 @@ function retryLevel(){
  for(let a of arches){a.done=false;a.hoop.material.color.setHex(gold);a.hoop.material.emissive.setHex(gold)}
  tiles.forEach((a,i)=>{a.last=false;a.on=i===0});
  for(let pool of [bits,loot]){for(let a of pool)scene.remove(a.b);pool.length=0}
- paint();refresh();save();tone(145,.4);tone(220,.45,.2)
+ state.shellAwake=false;shellQuest.reset();lanternFlare=0;
+ paint();refresh();followLantern(0);save();tone(145,.4);tone(220,.45,.2)
 }
 function loseHeart(){
  if(!play||inv>0||state.won)return false;
@@ -180,6 +226,7 @@ function steer(){
 }
 function update(dt){
  storm.update(dt);
+ shellQuest.update(dt);
  if(!play)return;
  sunSeed.position.x=held?.76:0;sunSeed.rotation.y=t*1.9;sunSeed.position.y=2.43+.06*sin(t*4);
  seedGlow.opacity=.37+.12*sin(t*4);breeze.rotation.z=t*2.7;
@@ -189,6 +236,7 @@ function update(dt){
  let [dx,dz]=steer(),speed=dt*(held?4.8:6.7);walking=hypot(dx,dz)>.08;
  if(walking){p.rotation.y=Math.atan2(dx,dz);if(valid(pos.x+dx*speed,pos.z))pos.x+=dx*speed;if(valid(pos.x,pos.z+dz*speed))pos.z+=dz*speed}
  vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
+ followLantern(dt);
  shadow.position.set(pos.x,.032,pos.z);body.position.y=Math.abs(sin(t*11))*(walking?.078:.009);body.rotation.z=attack>.31?.2:0;
  legs.forEach((l,i)=>l.rotation.x=(i?1:-1)*(pos.y?.53:walking?sin(t*12)*.76:0));p.visible=inv<=0||sin(t*28)>-.4;
  if(held)held.o.position.set(pos.x,pos.y+2.35,pos.z)
@@ -203,7 +251,7 @@ function update(dt){
  }
  for(let i=loot.length-1;i>=0;i--){let {b,n}=loot[i],v=b.position;v.y=.71+.14*sin(t*4);b.rotation.y=t*3;let d=dist(v.x,v.z);
  if(d<3.8){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
- if(d<.89){scene.remove(b);loot.splice(i,1);state.coins+=n;if(n>=2)hp=Math.min(5,hp+1);tone(965);refresh();save();}}
+ if(d<.89){scene.remove(b);loot.splice(i,1);state.coins+=n;if(n>=2)hp=Math.min(maxHP(),hp+1);tone(965);refresh();save();}}
  if(state.coins>=5&&Math.random()<dt*.55)spark(pos.x,pos.z,gold,pos.y+2.2);
  for(let i=bits.length-1;i>=0;i--){let a=bits[i],v=a.b.position;v.x+=a.x*dt;v.z+=a.z*dt;v.y+=a.v*dt;a.v-=13*dt;a.life-=dt;a.b.scale.setScalar(.16*a.life);if(a.life<0){scene.remove(a.b);bits.splice(i,1)}}
 
@@ -269,6 +317,8 @@ window.onresize=resize;resize();pos.z=3.55;p.rotation.y=PI;
 if(state.lit[2]){let a=things[0];a.x=3;a.o.position.set(3,.09,0);a.lock=true}
 refresh();
 const storm=createStorm();
+const shellQuest=createShellQuest();
+followLantern(0);
 const flyGulls=createGulls(),sailBoats=createBoats();
 let filmLast=0;function frame(ms){
  if(!play&&started&&filmTime<0&&ms-last<100){requestAnimationFrame(frame);return}
