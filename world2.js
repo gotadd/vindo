@@ -18,13 +18,54 @@ const shadowMat=new T.MeshBasicMaterial({color:0x183a40,transparent:true,opacity
 function shade(p,x,z,r){let o=mesh(p,disc,shadowMat,x,.021,z,r,r*.75,1);o.rotation.x=-PI/2;return o}
 scene.background=new T.Color(0xffefd0);scene.fog=new T.FogExp2(0xfff1d8,.016);
 scene.add(new T.HemisphereLight(0xfffaff,0xb6d5f7,1.67));let sun=new T.DirectionalLight(0xffe6bc,2.2);sun.position.set(-25,40,18);scene.add(sun);
-const sky=new T.Mesh(new T.SphereGeometry(110,32,20),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;void main(){vec3 n=normalize(v);float t=smoothstep(-.05,.48,n.y);gl_FragColor=vec4(mix(vec3(1.,.945,.81),vec3(.17,.69,.97),sqrt(t))+vec3(.4,.25,.13)*pow(max(0.,dot(n,normalize(vec3(-.5,.36,-1.)))),15.),1.);}'}));scene.add(sky)
-const time={value:0},sea=new T.Mesh(new T.PlaneGeometry(230,230),new T.ShaderMaterial({uniforms:{t:time},vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 p;uniform float t;
-void main(){float d=min(min(length(p)-9.,length(p-vec2(0.,24.))-8.),length(vec2(abs(p.x)-23.,p.y))-8.);d=min(d,length(p-clamp(floor(p/vec2(23.,24.)+.5),-1.,1.)*vec2(23.,24.))-8.);
-float v=sin(p.x*2.+t+sin(3.*p.y))+sin(p.y*10.+2.*t+sin(p.x*3.))+sin(p.y*16.-t);
-vec3 c=mix(vec3(.18,.89,.81),vec3(.025,.43,.72),smoothstep(.0,10.,d+.22*v));c+=.027*v;
-c=mix(c,vec3(.89,1.,.98),.85*smoothstep(2.17,2.65,v)+.68*(1.-smoothstep(.03,.16,abs(d-1.0-.12*v-.24*sin(t*2.)))));
-gl_FragColor=vec4(mix(c,vec3(.89,.95,.94),smoothstep(38.,85.,length(p))),1.);}`}));
+const sky=new T.Mesh(new T.SphereGeometry(110,32,20),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
+varying vec3 v;
+void main(){
+ vec3 n=normalize(v);
+ float h=max(n.y,0.);
+ vec3 horizon=vec3(1.,.945,.84);
+ vec3 c=mix(horizon,vec3(.39,.818,.98),smoothstep(-.025,.205,h));
+ c=mix(c,vec3(.086,.395,.834),smoothstep(.06,.78,h));
+ vec3 sunDir=normalize(vec3(-.48,.22,-1.));
+ float d=length(n-sunDir);
+ c=mix(c,vec3(1.,.817,.57),.48*(1.-smoothstep(.0,.68,d)));
+ c+=vec3(.42,.34,.19)*(.007/(.007+d*d));
+ c=mix(c,vec3(1.,1.,.924),1.-smoothstep(.043,.046,d));
+ gl_FragColor=vec4(c,1.);
+}`}));scene.add(sky)
+const time={value:0},sea=new T.Mesh(new T.PlaneGeometry(230,230),new T.ShaderMaterial({uniforms:{t:time},vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
+varying vec2 p;
+uniform float t;
+void main(){
+ // The grid has one slightly wider island at its centre.
+ vec2 cell=vec2(23.,24.);
+ vec2 centre=clamp(floor(p/cell+.5),-1.,1.)*cell;
+ float coast=min(length(p)-9.,length(p-centre)-8.);
+ vec3 eye=cameraPosition-vec3(p.x,-.67,-p.y);
+ float range=length(eye);
+ vec3 view=eye/max(.01,range);
+ float detail=1.-smoothstep(10.,34.,range);
+ vec2 swell=sin(vec2(dot(p,vec2(.63,.39)),dot(p,vec2(-.42,.97)))+vec2(.84,-.73)*t);
+ vec2 ripples=sin(vec2(p.x*1.63+p.y*.85,p.y*5.79-p.x*.83)+swell.yx*1.9+vec2(.9,-1.58)*t);
+ float wave=swell.x+.58*swell.y;
+ float shine=ripples.y+.62*ripples.x+.32*wave;
+ float depth=coast+.29*wave+.105*shine;
+ vec3 water=mix(vec3(.39,.938,.833),vec3(.025,.743,.789),smoothstep(.5,4.2,depth));
+ water=mix(water,vec3(.027,.391,.723),smoothstep(2.,13.,depth));
+ water+=.019*wave+.013*shine*detail;
+ // Thin breaking crests with a quieter intermittent second line.
+ float front=coast-1.18-.24*sin(t*1.38+wave)-.115*wave-.11*shine;
+ float foam=1.-smoothstep(.045,.215,abs(front));
+ foam+=.47*(1.-smoothstep(.02,.105,abs(front-.58)))*smoothstep(.0,1.3,shine);
+ water=mix(water,vec3(.94,1.,.97),.88*foam);
+ float facing=dot(view.xz,normalize(vec2(.48,1.)));
+ float glint=smoothstep(.72,.99,facing+.056*ripples.x);
+ float fleck=smoothstep(1.63-.66*glint,2.1-.58*glint,shine);
+ water=mix(water,vec3(1.,.989,.866),fleck*(.76*detail+.19));
+ water+=vec3(.22,.15,.08)*glint;
+ float haze=max(smoothstep(34.,82.,range),.47*(1.-smoothstep(.035,.22,view.y)));
+ gl_FragColor=vec4(mix(water,vec3(.966,.952,.888),haze),1.);
+}`}));
 sea.rotation.x=-PI/2;sea.position.y=-.67;scene.add(sea)
 const wood=0x8c503a,ink=0x233555,gold=0xffad27,red=0xe34138,cream=0xffefc6,teal=0x04caba;
 function tree(x,z,s,pink){

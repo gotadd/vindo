@@ -23,9 +23,10 @@ button{cursor:pointer}button:active{transform:scale(.94)}#start{color:#152f41;ba
 #marks{color:#ffd86d;letter-spacing:2px;white-space:nowrap}#actions button{font-size:26px}
 @media(max-width:530px){#marks{position:absolute;left:50%;top:63px;transform:translateX(-50%)}}
 @media(max-height:460px){#quality{margin:8px 0}#menu{padding:2vw 5vw}}
+#pause,#sound{min-width:44px;min-height:44px}
 </style>
 <body><canvas id="view"></canvas>
 <div id="menu"><section><small id="sub">✦ &nbsp; Fyrens hemlighet</small><h1>Vindö</h1><p id="intro"></p><div id="quality" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button>Låg</button><button>Mellan</button><button>Hög</button></div><button id="start" disabled>Laddar …</button><button id="reset" hidden>Börja om</button><p id="help"></p></section></div>
 <div id="film" hidden><button id="skip">Hoppa över »</button><div id="caption"></div></div><div id="hud" hidden><div class="row"><span class="pill" id="hp"></span><span class="pill" id="bag"></span><span class="pill" id="marks"></span><button id="sound" aria-label="Ljud">♫</button><button id="pause" aria-label="Paus">Ⅱ</button></div><div id="stick"><div id="knob"></div></div><div id="actions"><button id="act" aria-label="Använd">✋︎</button><button id="pulse" aria-label="Puls">◉</button><button id="jump" aria-label="Hoppa">↑</button></div></div>
 <script>window.onerror=()=>{document.querySelector('#help').textContent='Spelet kunde inte starta. Ladda om sidan och kontrollera att WebGL är aktiverat.'}</script>
-<script src="three.min.js"></script><script src="world2.js"></script><script src="game2.js"></script></body></html>
+<script src="three.min.js"></script><script src="world2.js?v=3"></script><script src="gulls.js"></script><script src="boats.js"></script><script src="game2.js?v=3"></script></body></html>

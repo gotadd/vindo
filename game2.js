@@ -1,8 +1,21 @@
 const {p,body,legs}=hero(),pos=p.position,shadow=shade(scene,0,0,.51),key='vindo.level1.v1',touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 let state;try{state=JSON.parse(localStorage.getItem(key))}catch{}
-state??={lit:[false,false,false],coins:0,opened:[],won:false};
-if(state.lit.length===3){state.lit.push(false,false,false,false,false);state.won=false}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
+// Keep the original key so previous adventures can continue on the larger map.
+if(!state||!Array.isArray(state.lit))state={};
+state.lit=Array.from({length:8},(_,i)=>state.lit?.[i]===true);
+state.won=state.won===true&&state.lit.every(Boolean);
+if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
+if(!Array.isArray(state.opened))state.opened=[];
+const partial=state.puzzles||{};
+function save(){
+ state.puzzles={
+  birds:cages.map(({c})=>!c.visible),
+  turns:dials.map(d=>d.turn),
+  rings:arches.map(a=>a.done),
+  stars:tiles.map(a=>a.on)
+ };
+ try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+}
 let play=false,hp=5,yaw=0,pitch=.35,vy=0,t=0,last=0,attack=0,inv=0,held=null,seq=0,until=0,muted=false,audio,near,zone=0,walking=false;
 const keys={},things=[],foes=[],bits=[],loot=[],dist=(x,z)=>hypot(pos.x-x,pos.z-z),count=()=>state.lit.filter(Boolean).length;
 function tone(f,d=.15,delay=0){
@@ -41,20 +54,21 @@ for(let i=0;i<3;i++){
  cyl(c,red,0,1.86,0,.16,.99,.54);cyl(c,gold,0,.12,0,.89,.89,.2);ball(c,gold,0,2.2,0,.15);batch(c);
  ball(bird,cream,0,0,0,.46,.39,.45);ball(bird,cream,0,.31,.16,.32);
  for(let j of [-1,1]){ball(bird,ink,j*.134,.36,.44,.049);ball(bird,0x68bbdf,j*.39,.04,0,.14,.21,.35)}
- ball(bird,gold,0,.24,.49,.11,.08,.19);batch(bird);c.visible=bird.visible=!state.lit[3];cages.push({c,bird});
+ ball(bird,gold,0,.24,.49,.11,.08,.19);batch(bird);c.visible=bird.visible=!state.lit[3]&&partial.birds?.[i]!==true;cages.push({c,bird});
  let a=i*PI*2/3,x1=23+sin(a)*3.55,z1=-24+cos(a)*3.55,b=group(scene,x1,0,z1);
  cyl(b,ink,0,.34,0,.95,1,.68);cyl(b,gold,0,.67,0,.94,.94,.08);
  let arrow=group(b,0,.78,0);box(arrow,cream,0,0,.17,.22,.11,.94);
  for(let j of [-1,1])box(arrow,cream,j*.21,0,-.36,.18,.12,.65).rotation.y=j*.79;
- batch(arrow);let lamp=ball(b,luminous(gold),0,1.02,0,.14);dials.push({b,arrow,lamp,a,turn:state.lit[4]?0:i+1});
- let hoop=ring(scene,-23,2.46,21+3*i,1.07,luminous(state.lit[5]?teal:gold));arches.push({hoop,done:state.lit[5]});
+ batch(arrow);let lamp=ball(b,luminous(gold),0,1.02,0,.14);dials.push({b,arrow,lamp,a,turn:state.lit[4]?0:[0,1,2,3].includes(partial.turns?.[i])?partial.turns[i]:i+1});
+ let done=state.lit[5]||partial.rings?.[i]===true;
+ let hoop=ring(scene,-23,2.46,21+3*i,1.07,luminous(done?teal:gold));arches.push({hoop,done});
  for(let j of [-1,1]){cyl(scene,ink,-23+j*1.05,.99,21+3*i,.075,.15,2);ball(scene,gold,-23+j*1.05,2,21+3*i,.15)}
 }
 for(let i=0;i<5;i++){
  let a=i*PI*.4,x=23+sin(a)*3.6,z=24+cos(a)*3.6;
  cyl(scene,ink,x,.055,z,1.05,1.1,.11,10);
  let tile=cyl(scene,luminous(0x765086),x,.123,z,.86,.86,.04,10);
- tiles.push({tile,on:state.lit[7]||i===0,last:false});
+ tiles.push({tile,on:state.lit[7]||(typeof partial.stars?.[i]==='boolean'?partial.stars[i]:i===0),last:false});
  let star=group(scene,x,.17,z);for(let j=0;j<3;j++)box(star,cream,0,0,0,1,.04,.095).rotation.y=j*PI/3;batch(star)
 }
 function paint(){
@@ -62,22 +76,27 @@ function paint(){
  for(let a of tiles){a.tile.material.color.setHex(a.on?0x00d6cf:0x643572);a.tile.material.emissive.copy(a.tile.material.color)}
 }
 paint();
+// Each interaction writes once, including the marker if this was the last step.
+function checkpoint(i,complete){
+ if(complete)light(i);
+ else save()
+}
 function rescue(){
  for(let {c,bird} of cages)if(c.visible&&dist(c.position.x,c.position.z)<3.35){
   c.visible=false;spark(c.position.x,c.position.z,cream);tone(1200);drop(c.position.x,c.position.z,2);
-  if(cages.every(a=>!a.c.visible))light(3)
+  checkpoint(3,cages.every(a=>!a.c.visible))
  }
 }
 function explore(dt){
  for(let {c,bird} of cages)if(bird.visible){if(c.visible)bird.position.y=.57+.08*sin(t*5);else{bird.position.y+=dt*3;bird.position.x+=dt*1.5;if(bird.position.y>10)bird.visible=false}}
  for(let a of arches)if(!a.done&&pos.y>.57&&dist(a.hoop.position.x,a.hoop.position.z)<1.02){
   a.done=true;a.hoop.material.color.setHex(teal);a.hoop.material.emissive.setHex(teal);tone(790);spark(pos.x,pos.z,teal,2);
-  if(arches.every(a=>a.done))light(5)
+  checkpoint(5,arches.every(a=>a.done))
  }
  if(!state.lit[7])tiles.forEach((a,i)=>{
   let on=pos.y<.2&&dist(a.tile.position.x,a.tile.position.z)<1;
   if(on&&!a.last){for(let j of [i,(i+1)%5,(i+4)%5])tiles[j].on=!tiles[j].on;
-   paint();tone(320+80*i);if(tiles.every(b=>b.on))light(7)}
+   paint();tone(320+80*i);checkpoint(7,tiles.every(b=>b.on))}
   a.last=on
  })
 }
@@ -110,7 +129,7 @@ function action(){
  })
  if(!state.lit[0])bells.forEach((b,i)=>add(b.position.x,0,'Spela ton',()=>{
  let n=[2,1,3][i];tone([0,392,494,587][n],.74);if(n==seq+1){seq++;if(seq==3)light(0);}else{seq=0;tone(115,.28)}refresh()}))
- if(!state.lit[4])for(let d of dials)add(d.b.position.x,d.b.position.z,'',()=>{d.turn=(d.turn+1)%4;paint();tone(d.turn?330:660);if(dials.every(e=>!e.turn))light(4)})
+ if(!state.lit[4])for(let d of dials)add(d.b.position.x,d.b.position.z,'',()=>{d.turn=(d.turn+1)%4;paint();tone(d.turn?330:660);checkpoint(4,dials.every(e=>!e.turn))})
  if(dist(0,-26)<4.4)return {label:state.won?'Visa seger':'Tänd fyren',fn:()=>{
  if(count()<8)return tone(130,.4)
  state.won=true;save();refresh();spark(0,-24,gold,2);[330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));menu(true)}}
@@ -153,7 +172,9 @@ function menu(win=false){play=false;clear();$('menu').hidden=false;$('hud').hidd
 $('reset').onclick=()=>{if(confirm('Radera dina framsteg på Vindö och börja om?')){try{localStorage.removeItem(key)}catch{}location.reload()}}
 $('start').onclick=()=>{try{audio??=new AudioContext();audio.resume()}catch{}$('menu').hidden=true;if(started||state.seen)begin();else{filmTime=0;$('film').hidden=false}};
 $('pause').onclick=()=>menu();$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
-$('act').onclick=()=>action()?.fn();$('pulse').onpointerdown=pulse;$('jump').onpointerdown=jump;
+$('act').onpointerdown=e=>{if(play&&e.button===0)action()?.fn()};
+$('act').onclick=e=>{if(play&&e.detail===0)action()?.fn()};
+$('pulse').onpointerdown=pulse;$('jump').onpointerdown=jump;
 window.onkeydown=e=>{if(!play)return;keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyE')action()?.fn();if(e.code=='Space'){e.preventDefault();jump()}if(e.code=='KeyF')pulse();if(e.code=='Escape')menu()};
 window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>{if(play)menu()};
 let canvas=$('view');canvas.onpointerdown=e=>{if(play&&!drag){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}}};
@@ -205,7 +226,10 @@ function film(dt){
 window.onresize=resize;resize();pos.z=3.55;p.rotation.y=PI;
 if(state.lit[2]){let a=things[0];a.x=3;a.o.position.set(3,.09,0);a.lock=true}
 refresh();
+const flyGulls=createGulls(),sailBoats=createBoats();
 let filmLast=0;function frame(ms){
+ if(!play&&started&&filmTime<0&&ms-last<100){requestAnimationFrame(frame);return}
+ flyGulls(ms/1000,quality);sailBoats(ms/1000,quality);
  let dt=Math.min(.05,(ms-last)/1000);last=ms;time.value=ms/1000;beam.rotation.y=ms*.0006;
  if(play){t+=dt;update(dt)}
  for(let i=0;i<gems.length;i++){let g=gems[i];g.rotation.y=ms*.0016;g.position.y=1.53+sin(ms*.002+i)*.16}
