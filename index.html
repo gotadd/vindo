@@ -1,0 +1,31 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><title>Vindö • Fyrens hemlighet</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:#147b97;color:ivory;font:600 16px system-ui}canvas,#menu,#hud{position:fixed;inset:0;width:100%;height:100%}
+#menu{display:flex;align-items:center;padding:7vw;background:linear-gradient(90deg,#04203bee, #05274688 36%,transparent 77%);z-index:5}
+section{max-width:415px;text-shadow:0 2px 6px #00253780}h1{font:900 clamp(60px,10vw,148px)/1 Georgia;margin:.12em 0;letter-spacing:-.06em}small{font-size:13px;text-transform:uppercase;letter-spacing:.23em;color:#ffdd88}
+p{line-height:1.55;max-width:330px}button,.pill,#hint,#toast{color:inherit;background:#082a42da;border:1px solid #eeffff61;border-radius:26px;padding:10px 18px;font:inherit;box-shadow:0 4px 14px #03294226}
+button{cursor:pointer}button:active{transform:scale(.94)}#start{color:#152f41;background:linear-gradient(#ffe69e,#ffb838);padding:14px 30px;border:2px solid #fff1aa;font-weight:850}#reset{margin-left:10px}#help{font-size:13px;color:#edffff}#hud{pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-left))}
+#hud button,#stick{pointer-events:auto}.row{display:flex;align-items:center;gap:7px}.pill{padding:9px 13px}#hp{color:#ff7372;letter-spacing:2px}#bag{color:#ffd75a}#sound{margin-left:auto}#quest,#toast,#hint{position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:94vw;width:max-content}
+#quest{top:18px}#toast{top:22%;background:#06344df0}#hint{bottom:11%;color:#ffe28c}#hint:empty,#toast:empty,[hidden]{display:none!important}
+#stick,#actions{position:absolute;bottom:max(22px,env(safe-area-inset-bottom))}#stick{left:max(24px,env(safe-area-inset-left));width:118px;height:118px;border-radius:50%;background:#082c4944;border:2px solid #fff8;display:grid;place-items:center}
+#knob{width:53px;height:53px;border-radius:50%;background:#fffc;box-shadow:0 4px 20px #0003}
+#actions{right:max(18px,env(safe-area-inset-right));display:grid;grid-template-columns:74px 74px;gap:6px;align-items:end}#actions button{height:66px;padding:0;border-radius:50%;font-size:14px}#act{grid-column:2}#pulse{background:#087594e6;border:2px solid #87ffff}
+@media(min-width:901px) and (pointer:fine){#stick,#actions{display:none}#hint{bottom:7%}}
+@media(max-width:900px),(pointer:coarse){#hint{bottom:18%;max-width:42vw}#hud{font-size:13px}#quest{top:65px}#toast{top:32%}}
+@media(max-width:580px){#hint{bottom:190px;max-width:90vw}#menu{background:linear-gradient(0deg,#03263df5,transparent 95%);align-items:end;padding-bottom:10vh}.pill,#hud button{padding:8px}#toast{top:24%}}
+@media(max-height:500px){#menu{padding:4vw}h1{font-size:60px}p{margin:9px 0;font-size:14px}#quest{top:16px;max-width:40vw}#hint{bottom:10%}}
+@media(max-width:700px) and (max-height:500px){#quest{top:55px;max-width:80vw}#toast{top:30%}}
+#quality{display:flex;gap:4px;align-items:center;font-size:14px;margin:12px 0 22px}#quality span{margin-right:8px}#quality button{padding:7px 14px}#quality button[aria-pressed=true]{background:#ffcf65;color:#092e44}
+#film{position:fixed;inset:0;border-block:7vh solid #031727;background:linear-gradient(transparent 46%,#001829d9);text-align:center;z-index:7}
+#skip{position:absolute;right:3vw;top:3vh;font-size:14px}#caption{position:absolute;bottom:6%;width:100%;padding:0 6vw;text-shadow:0 2px 6px #002233;font:700 clamp(19px,3vw,34px)/1.3 Georgia}
+#caption small{display:block;margin-bottom:8px;font:700 12px system-ui;letter-spacing:.22em}
+#marks{color:#ffd86d;letter-spacing:2px;white-space:nowrap}#actions button{font-size:26px}
+@media(max-width:530px){#marks{position:absolute;left:50%;top:63px;transform:translateX(-50%)}}
+@media(max-height:460px){#quality{margin:8px 0}#menu{padding:2vw 5vw}}
+</style>
+<body><canvas id="view"></canvas>
+<div id="menu"><section><small id="sub">✦ &nbsp; Fyrens hemlighet</small><h1>Vindö</h1><p id="intro"></p><div id="quality" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button>Låg</button><button>Mellan</button><button>Hög</button></div><button id="start" disabled>Laddar …</button><button id="reset" hidden>Börja om</button><p id="help"></p></section></div>
+<div id="film" hidden><button id="skip">Hoppa över »</button><div id="caption"></div></div><div id="hud" hidden><div class="row"><span class="pill" id="hp"></span><span class="pill" id="bag"></span><span class="pill" id="marks"></span><button id="sound" aria-label="Ljud">♫</button><button id="pause" aria-label="Paus">Ⅱ</button></div><div id="stick"><div id="knob"></div></div><div id="actions"><button id="act" aria-label="Använd">✋︎</button><button id="pulse" aria-label="Puls">◉</button><button id="jump" aria-label="Hoppa">↑</button></div></div>
+<script>window.onerror=()=>{document.querySelector('#help').textContent='Spelet kunde inte starta. Ladda om sidan och kontrollera att WebGL är aktiverat.'}</script>
+<script src="three.min.js"></script><script src="world2.js"></script><script src="game2.js"></script></body></html>
