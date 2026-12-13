@@ -23,16 +23,26 @@ function tone(f,d=.15,delay=0){
 }
 function spark(x,z,c,y=1){for(let i=0;i<12;i++){let b=ball(scene,c,x,y,z,.105,.15,.105,0);bits.push({b,x:Math.random()*7-3.5,z:Math.random()*7-3.5,v:Math.random()*5+1,life:.67})}}
 function drop(x,z,n=1){let b=ball(scene,gold,x,.6,z,.235,.355,.235,0);loot.push({b,n})}
+// The two relics follow the player and are restored from the existing markers.
+const sunSeed=group(p,0,2.38,0),windPearl=group(p,0,.81,-.51);
+const seedGlow=new T.MeshBasicMaterial({color:0xffda49,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending});
+ball(sunSeed,luminous(0xffcb32),0,0,0,.094,.146,.094);
+ball(sunSeed,seedGlow,0,0,0,.28,.31,.28);
+for(let i=0;i<6;i++)ball(sunSeed,luminous(gold),.34*cos(i*PI/3),0,.34*sin(i*PI/3),.033,.059,.033,0);
+ball(windPearl,luminous(0x22edff),0,0,0,.115);
+const breeze=ring(windPearl,0,0,0,.93,luminous(0xbcffff));breeze.scale.set(.23,.18,.18);
+function pulseRadius(){return state.lit[5]?4.7:3.5}
 function refresh(){
+ sunSeed.visible=state.lit[4];windPearl.visible=state.lit[5];
  gems.forEach((g,i)=>{g.material.color.setHex(state.lit[i]?0x5dfff1:0x525675);g.material.emissive.setHex(state.lit[i]?0x18a899:0)});
  plate.material.color.setHex(state.lit[2]?teal:ink);
  bells.forEach((b,i)=>b.material.color.setHex([2,1,3][i]<=seq||state.lit[0]?teal:ink));
  beacon.material.color.setHex(state.won?0xfff991:0x386788);beam.visible=state.won;
- $('marks').textContent=state.lit.map(v=>v?'◆':'◇').join('');$('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
+ $('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
 }
 function light(i){if(state.lit[i])return;state.lit[i]=true;let v=gems[i].position;spark(v.x,v.z,teal);[440,554,659,880].forEach((f,j)=>tone(f,.52,j*.11));refresh();save()}
 function prop(x,z,rock=false){
- let id=things.length,o=group(scene,x,0,z);things.push({o,x,z,rock,id});
+ let id=things.length,o=group(scene,x,0,z);things.push({o,x,z,rock,id,homeX:x,homeZ:z});
  if(rock){ball(o,0x537186,0,.4,0,.71,.55,.57);ball(o,0x92acaa,-.07,.59,0,.57,.37,.5);ball(o,gold,0,.96,0,.14,.12,.14,0)}
  else{cyl(o,0xca593d,0,.34,0,.524,.338,.68);cyl(o,0xf17c42,0,.79,0,.31,.53,.26);cyl(o,cream,0,.62,0,.535,.52,.11);cyl(o,teal,0,.44,0,.488,.467,.071);cyl(o,cream,0,.97,0,.379,.379,.126);cyl(o,wood,0,1.04,0,.277,.277,.025)}
  batch(o);o.visible=rock||!state.opened.includes(id)
@@ -43,7 +53,7 @@ function mob(x,z,c){
  for(let i of [-1,1]){ball(o,c,i*.52,1.22,0,.23,.47,.23).rotation.z=-i*.47;ball(o,cream,i*.29,.83,.635,.172,.208,.12);ball(o,ink,i*.29,.84,.729,.086,.117,.05);ball(o,0xff80ae,i*.53,.59,.56,.11,.057,.058)}
  ball(o,ink,0,.58,.763,.11,.05,.024);batch(o);foes.push({o,x,z,h:3,s:shade(scene,x,z,.88),cool:0})
 }
-if(!state.lit[1]){mob(21,1,0x922be7);mob(25,-2,0xf05589);mob(25,3,0x685beb)}
+{mob(21,1,0x922be7);mob(25,-2,0xf05589);mob(25,3,0x685beb)}
 // The five outer islands
 const cages=[],dials=[],arches=[],tiles=[];
 function luminous(color){return new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.42})}
@@ -82,7 +92,7 @@ function checkpoint(i,complete){
  else save()
 }
 function rescue(){
- for(let {c,bird} of cages)if(c.visible&&dist(c.position.x,c.position.z)<3.35){
+ for(let {c,bird} of cages)if(c.visible&&dist(c.position.x,c.position.z)<pulseRadius()-.15){
   c.visible=false;spark(c.position.x,c.position.z,cream);tone(1200);drop(c.position.x,c.position.z,2);
   checkpoint(3,cages.every(a=>!a.c.visible))
  }
@@ -101,18 +111,20 @@ function explore(dt){
  })
 }
 for(let [x,z] of islands.slice(4)){prop(x-3.5,z+2,true);prop(x+3.7,z+2.6);prop(x-3.7,z-2.6)}
-if(!state.lit[6]){
+{
  mob(0,25,0xf55029);let king=foes.at(-1);king.king=true;king.h=8;king.o.scale.setScalar(1.85);
  cyl(king.o,gold,0,1.5,0,.48,.39,.3);
  for(let j=0;j<6;j++)cyl(king.o,gold,.4*sin(j*PI/3),1.78,.4*cos(j*PI/3),.005,.15,.39,5)
 }
 
+// Keep hidden enemies available so a retry needs neither a reload nor new assets.
+for(let m of foes)if(state.lit[m.king?6:1]){m.h=0;m.o.visible=m.s.visible=false}
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
 function pulse(){
- if(!play||attack>0)return;attack=.52;rescue();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
- for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<3.35){
+ if(!play||attack>0)return;attack=.52;rescue();storm.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
+ for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<pulseRadius()-.15){
  a.o.visible=false;spark(a.x,a.z,0xff854e);drop(a.x,a.z,2);state.opened.push(a.id);tone(610);save()}
- for(let m of foes){let {x,z}=m.o.position;if(m.h&&dist(x,z)<3.5){m.h--;m.cool=.48;spark(x,z,0xb799ff);tone(480);
+ for(let m of foes){let {x,z}=m.o.position;if(m.h&&dist(x,z)<pulseRadius()){m.h--;m.cool=.48;spark(x,z,0xb799ff);tone(480);
  if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else if(foes.every(f=>f.king||!f.h))light(1)}}}
 }
 function valid(x,z){
@@ -132,17 +144,48 @@ function action(){
  if(!state.lit[4])for(let d of dials)add(d.b.position.x,d.b.position.z,'',()=>{d.turn=(d.turn+1)%4;paint();tone(d.turn?330:660);checkpoint(4,dials.every(e=>!e.turn))})
  if(dist(0,-26)<4.4)return {label:state.won?'Visa seger':'Tänd fyren',fn:()=>{
  if(count()<8)return tone(130,.4)
- state.won=true;save();refresh();spark(0,-24,gold,2);[330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));menu(true)}}
+ if(state.won)return menu(true)
+ if(!storm.active)storm.start()}}
  return res
 }
-function jump(){if(play&&pos.y<=.001){vy=6.9;tone(310)}}
+function winLevel(){
+ state.won=true;save();refresh();spark(0,-24,gold,2);
+ [330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));menu(true)
+}
+function retryLevel(){
+ storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=5;inv=1.65;
+ pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
+ state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
+ for(let a of things){a.x=a.homeX;a.z=a.homeZ;a.o.position.set(a.x,0,a.z);a.lock=false;a.o.visible=true}
+ for(let m of foes){
+  m.h=m.king?8:3;m.cool=0;m.o.visible=m.s.visible=true;
+  m.o.position.set(m.x,0,m.z);m.o.scale.setScalar(m.king?1.85:1);m.s.position.set(m.x,.028,m.z)
+ }
+ for(let {c,bird} of cages){c.visible=bird.visible=true;bird.position.set(c.position.x,.58,c.position.z)}
+ dials.forEach((d,i)=>d.turn=i+1);
+ for(let a of arches){a.done=false;a.hoop.material.color.setHex(gold);a.hoop.material.emissive.setHex(gold)}
+ tiles.forEach((a,i)=>{a.last=false;a.on=i===0});
+ for(let pool of [bits,loot]){for(let a of pool)scene.remove(a.b);pool.length=0}
+ paint();refresh();save();tone(145,.4);tone(220,.45,.2)
+}
+function loseHeart(){
+ if(!play||inv>0||state.won)return false;
+ hp--;tone(108,.41);inv=1.65;
+ if(!hp)retryLevel();else refresh();
+ return true
+}
+function jump(){if(play&&pos.y<=.001){vy=state.lit[4]?8.5:6.9;tone(state.lit[4]?465:310)}}
 function steer(){
  let x=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+joy.x,z=+!!(keys.KeyS||keys.ArrowDown)-!!(keys.KeyW||keys.ArrowUp)+joy.z,l=Math.max(1,hypot(x,z));return [(x*cos(yaw)+z*sin(yaw))/l,(z*cos(yaw)-x*sin(yaw))/l]
 }
 function update(dt){
+ storm.update(dt);
+ if(!play)return;
+ sunSeed.position.x=held?.76:0;sunSeed.rotation.y=t*1.9;sunSeed.position.y=2.43+.06*sin(t*4);
+ seedGlow.opacity=.37+.12*sin(t*4);breeze.rotation.z=t*2.7;
  explore(dt);
  attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
- wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*10);wave.material.opacity=(attack-.18)*2.8;
+ wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*(pulseRadius()-.3)/.34);wave.material.opacity=(attack-.18)*2.8;
  let [dx,dz]=steer(),speed=dt*(held?4.8:6.7);walking=hypot(dx,dz)>.08;
  if(walking){p.rotation.y=Math.atan2(dx,dz);if(valid(pos.x+dx*speed,pos.z))pos.x+=dx*speed;if(valid(pos.x,pos.z+dz*speed))pos.z+=dz*speed}
  vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
@@ -156,8 +199,7 @@ function update(dt){
  m.o.rotation.y=a;let s=dt*(m.cool>.23?-4:chase?1.84:1);
  let x=q.x+sin(a)*s,z=q.z+cos(a)*s;if(hypot(x-(m.king?0:23),z-(m.king?24:0))<7.3&&valid(x,z)){q.x=x;q.z=z}
  q.y=.58*Math.abs(sin(t*3.1+m.x));m.s.position.set(q.x,.028,q.z);m.o.scale.y=(m.king?1.85:1)*(m.cool>.21?.47:.91+q.y*.33);
- if(chase&&d<(m.king?1.75:1.17)&&inv<=0&&pos.y<1&&m.cool<=0){hp--;tone(108,.41);inv=1.65;m.cool=.64;
- if(!hp){hp=5;pos.set(0,0,4);yaw=0;tone(145,.4)}refresh()}
+ if(chase&&d<(m.king?1.75:1.17)&&inv<=0&&pos.y<1&&m.cool<=0){m.cool=.64;loseHeart()}
  }
  for(let i=loot.length-1;i>=0;i--){let {b,n}=loot[i],v=b.position;v.y=.71+.14*sin(t*4);b.rotation.y=t*3;let d=dist(v.x,v.z);
  if(d<3.8){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
@@ -204,11 +246,11 @@ function graphics(q){
 grades.forEach((b,i)=>b.onclick=()=>graphics(i));graphics([0,1,2].includes(quality)?quality:1);
 const shots=[
  [0,-26,5,19,9,'VINDÖ','I natt slocknade fyren.'],
- [0,0,0,42,37,'SKÄRGÅRDEN','Åtta sjömärken vilar på öarna.'],
+ [0,0,0,42,37,'SKÄRGÅRDEN','Åtta sjömärken sover. En tung sten kan väcka det första.'],
  [-23,-24,1,7,5,'FÅGELSKÄR','Befria de fångna fåglarna.'],
  [0,25,1.6,6,3.8,'KRONÖN','Besegra väktaren och hans puffar.'],
  [23,-24,0,8,7,'SOLUDDEN','Lös öarnas gåtor och väck alla åtta sjömärken.'],
- [0,-26,5,19,10,'FYRENS HEMLIGHET','Tänd fyren och led skeppen hem.']
+ [0,-26,5,19,10,'FYRENS HEMLIGHET','Stormrockan vaktar fyren. Solfröet och Vindpärlan hör ihop.']
 ];
 function begin(){filmTime=-1;started=true;state.seen=true;save();play=true;$('film').hidden=true;$('hud').hidden=false;clear();tone(523);tone(784,.3,.11)}
 $('skip').onclick=begin;
@@ -226,17 +268,18 @@ function film(dt){
 window.onresize=resize;resize();pos.z=3.55;p.rotation.y=PI;
 if(state.lit[2]){let a=things[0];a.x=3;a.o.position.set(3,.09,0);a.lock=true}
 refresh();
+const storm=createStorm();
 const flyGulls=createGulls(),sailBoats=createBoats();
 let filmLast=0;function frame(ms){
  if(!play&&started&&filmTime<0&&ms-last<100){requestAnimationFrame(frame);return}
  flyGulls(ms/1000,quality);sailBoats(ms/1000,quality);
  let dt=Math.min(.05,(ms-last)/1000);last=ms;time.value=ms/1000;beam.rotation.y=ms*.0006;
- if(play){t+=dt;update(dt)}
+ if(play){t+=dt;update(dt);updateRelicHud()}
  for(let i=0;i<gems.length;i++){let g=gems[i];g.rotation.y=ms*.0016;g.position.y=1.53+sin(ms*.002+i)*.16}
  if(filmTime>=0)film(Math.min(.15,(ms-filmLast)/1000));else if(!$('menu').hidden&&$('sub').textContent.includes('pausat')===false){
  let w=camera.aspect<1;camera.position.set((w?8:12)+sin(ms*.00023)*2,9, w?-8:-10);camera.lookAt(w?0:-6,4,-24);
  }else{
- let d=cos(pitch)*7.4;camera.position.set(pos.x+sin(yaw)*d,1.42+pos.y*.62+sin(pitch)*7.4,pos.z+cos(yaw)*d);camera.lookAt(pos.x,1.28+pos.y*.62,pos.z)}
+ let reach=storm.active?Math.min(17,Math.max(7.4,8.35/camera.aspect-3.5)):7.4,d=cos(pitch)*reach;camera.position.set(pos.x+sin(yaw)*d,1.42+pos.y*.62+sin(pitch)*reach,pos.z+cos(yaw)*d);camera.lookAt(pos.x,1.28+pos.y*.62,pos.z)}
  for(let o of occlude){let a=o.position,x=camera.position.x-a.x,z=camera.position.z-a.z,u=camera.position.x-pos.x,v=camera.position.z-pos.z,k=(x*u+z*v)/(u*u+v*v);
  o.visible=filmTime>=0?(o==tower||hypot(x,z)>6.5):!play||k>1||k<-.32||hypot(x-k*u,z-k*v)>(o==tower?2.45:2.55)}
  filmLast=ms;sky.position.copy(camera.position);renderer.render(scene,camera);requestAnimationFrame(frame)

@@ -81,7 +81,7 @@ for(let [x,z,r] of islands){
  if(Math.abs(u)<1.6||Math.abs(v)<1.5)continue;
  for(let j=-1;j<2;j++)cyl(foliage[i%3],i%2?0x61b537:0xc2dc45,x+u+j*.08,.14,z+v,.001,.064,.24+rand()*.19,4).rotation.z=-j*.44;
  if(i%3==0)ball(foliage[i%3],[cream,gold,0xf16a72][i%7%3],x+u,.31,z+v,.115,.1,.115,0)}
- for(let i=0;i<8;i++){let a=.51+i*PI/4,b=r-2.25;tree(x+b*cos(a),z+b*sin(a),.72+rand()*.51,i%3===0)}
+ for(let i=0;i<8;i++){let a=.51+i*PI/4,b=r-2.25;let clearing=x===0&&z===-24&&sin(a)>.8;tree(clearing?Math.sign(cos(a))*4.3:x+b*cos(a),clearing?-19.1:z+b*sin(a),.72+rand()*.51,i%3===0)}
  for(let i=0;i<14;i++){let a=.58+i*2.4;if(Math.min(Math.abs(sin(a)),Math.abs(cos(a)))<.24)continue;let u=x+r*cos(a),v=z+r*sin(a);ball(fixed,i%2?0x819398:0x526581,u,-.25,v,1.1,.5+rand(),1.1);solid.push([u,v,1])}
 }
 foliage.forEach(batch);
