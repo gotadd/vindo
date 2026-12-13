@@ -1,0 +1,345 @@
+// Himmelstopparna. The chapter owns its sky, flight routes, shrines and loot.
+function createSky(api){
+ const {p,pos,state,save,hurt,tone}=api;
+ const shots=[
+  [0,0,1.3,17,11,'HIMMELSTOPPARNA','Långt ovanför molnen väntar en övergiven flyghamn.'],
+  [-21,0,1.35,9,5.6,'MOLNSPOLEN','Västanvinden har tappat sin riktning.'],
+  [21,0,1.4,9,5.6,'GRYNINGSPRISMAT','Gryningens färger vilar hos kristallernas väktare.'],
+  [0,21,.75,9.5,6.9,'SOLSPEGLARNA','Tre speglar delar samma ljus.'],
+  [0,-22,1.6,12,7,'SOLSPINDELN','Solspindeln fruktar bara Molnspolens ljustråd och prismats puls.']
+ ];
+ const distance=(x,z)=>hypot(x-pos.x,z-pos.z);
+ const islands=[[0,0,7],[-21,0,7],[21,0,7],[0,21,7],[0,-22,9]];
+ const amber=0xffb534,ivory=0xffebcc,rose=0xef5569,azure=0x346995,navy=0x263855,mint=0x65fff6;
+ const land=group(),grass=group(),clouds=group(),bridge=group(),floaters=[];
+ const launch=[],jets=[],wheels=[],mirrors=[],jewels=[],enemies=[],drops=[],caches=[],locks=[];
+ const shine=color=>new T.MeshBasicMaterial({color});
+ const circle=new T.TorusGeometry(1,.047,6,42);
+ function rim(parent,x,y,z,r,c){
+  const o=mesh(parent,circle,shine(c),x,y,z,r,r,1);o.rotation.x=-PI/2;return o
+ }
+ function wire(parent,color,points,width=.04){
+  const c=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)));
+  return mesh(parent,new T.TubeGeometry(c,16,width,5),color,0,0,0,1,1,1)
+ }
+ let entropy=73519;
+ const random=()=>((entropy=entropy*16807%2147483647)/2147483647);
+ // A peach sunrise, a bank of illuminated cloud and distant flying buttresses.
+ scene.fog=new T.FogExp2(0xffd5bc,.023);scene.background=new T.Color(0xffd8be);
+ scene.add(new T.HemisphereLight(0xffecdf,0xb6b8eb,1.86));
+ const light=new T.DirectionalLight(0xffda92,2.24);light.position.set(-16,29,12);scene.add(light);
+ const vault=new T.Mesh(new T.SphereGeometry(102,32,18),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 v; void main(){
+   vec3 n=normalize(v);float h=smoothstep(-.07,.52,n.y);
+   vec3 c=mix(vec3(1.,.845,.733),vec3(.29,.50,.84),sqrt(h));
+   float sun=distance(n,normalize(vec3(-.48,.235,-1.)));
+   c+=vec3(.27,.20,.045)*exp(-sun*4.6);
+   gl_FragColor=vec4(mix(c,vec3(1.,.98,.83),1.-smoothstep(.082,.087,sun)),1.);
+  }`
+ }));scene.add(vault);
+ for(let i=0;i<64;i++){
+  const a=i*2.4,r=i<25?11+random()*17:35+random()*30,y=i<25?-7.8-random()*3:-4+random()*8;
+  const x=r*cos(a),z=r*sin(a);
+  for(let j=0;j<4;j++)ball(clouds,j===0?0xc0bfe1:0xfff0e2,x+j*2,y+(j?.3:-1.7),z,4.7,1.8+random()*2,3.8,1);
+  if(i>=25&&i%3===0){
+   const h=7+random()*14;
+   cyl(land,0x80678b,x,h/2-2,z,1.2,3.5,h,7);
+   cyl(land,0xffd290,x,h-1.6,z,.05,1.28,1.2,7)
+  }
+ }
+ batch(clouds);
+ for(let i=0;i<5;i++){
+  const a=i*1.257,ship=group(scene,35*cos(a),5+random()*6,35*sin(a));
+  for(let j=0;j<10;j++)ball(ship,j%2?ivory:[rose,azure,amber][i%3],.95*cos(j*.628),0,.95*sin(j*.628),.91,2.2,.91);
+  cyl(ship,0x995240,0,-2.86,0,.7,.5,.75,8);
+  for(let s of [-1,1])cyl(ship,navy,s*.51,-2.15,0,.038,.038,1.28,5);
+  batch(ship);floaters.push([ship,ship.position.y])
+ }
+ for(const [id,[x,z,r]] of islands.entries()){
+  const hue=[0x86bb82,0x67bdad,0xe29d7e,0xab9bdc,0x6a728d][id];
+  cyl(land,0x685877,x,-5.22,z,r-.26,1.53,9.4,16);
+  cyl(land,0xc17e5a,x,-.68,z,r+.06,r-.5,1.04,36);
+  cyl(land,hue,x,-.16,z,r,r+.02,.32,64);
+  for(let i=0;i<34;i++){
+   const a=i*2.4,u=x+cos(a)*(r-.58),v=z+sin(a)*(r-.58);
+   ball(land,i%3?0x936175:0xbb7761,u,-1.67,v,1.02,1.05+random()*1.45,1.04,0);
+   if(Math.min(Math.abs(cos(a)),Math.abs(sin(a)))<.29)continue;
+   if(i%4===0){
+    cyl(land,ivory,u,.63,v,.28,.46,1.3,7);
+    cyl(land,amber,u,1.34,v,.43,.43,.15,7);
+    ball(land,id===4?amber:mint,u,1.72,v,.26,.45,.26,0)
+   }else if(id!==4)ball(land,i%2?0x368978:0x549768,u,.28,v,.67,.56,.67)
+  }
+  if(id===4)continue;
+  for(let i=0;i<115;i++){
+   const a=i*2.4,b=4+random()*2.2;
+   if(Math.min(Math.abs(cos(a)),Math.abs(sin(a)))<.24)continue;
+   const u=x+b*cos(a),v=z+b*sin(a);
+   for(let s of [-1,1])cyl(grass,0x619353,u+s*.05,.2,v,.005,.083,.4,4).rotation.z=-s*.39;
+   if(i%3===0)ball(grass,[0xffd27a,ivory,0xff7897][i%5%3],u,.41,v,.14,.12,.14,0)
+  }
+ }
+ for(const [x,z,r] of [[0,0,2.3],[0,-22,8.3],[0,-22,6.9]]){
+  cyl(land,ivory,x,.012,z,r,r,.022,56);
+  cyl(land,r>3?0x56628a:0xc57952,x,.025,z,r-.24,r-.24,.014,56)
+ }
+ for(let i=0;i<16;i++){
+  const a=i*PI/8;
+  box(land,amber,sin(a)*7.53,.042,-22+cos(a)*7.53,.19,.021,.64).rotation.y=a
+ }
+ // Launch pads are marked by feather inlays and animated updraft trails.
+ for(const [dx,dz] of [[-1,0],[1,0],[0,1]]){
+  for(const back of [false,true]){
+   const k=back?15.6:5.4,plate=group(land,dx*k,0,dz*k);
+   plate.rotation.y=Math.atan2(dx,dz)+(back?PI:0);
+   cyl(plate,navy,0,.085,0,1.21,1.32,.18,18);
+   cyl(plate,azure,0,.19,0,1.09,1.09,.06,18);
+   box(plate,ivory,0,.25,0,.105,.055,1.62);
+   for(let s of [-1,1])for(let j=0;j<4;j++)box(plate,ivory,s*(.19-j*.015),.25,-.44+j*.29,.14,.06,.52-j*.05).rotation.y=s*.8;
+   rim(scene,dx*k,.246,dz*k,1.125,mint);
+   launch.push({x:dx*k,z:dz*k,tx:dx*(back?3.4:17.6),tz:dz*(back?3.4:17.6)})
+  }
+  for(let i=-1;i<=1;i++){
+   const pts=[];
+   for(let j=0;j<=10;j++){
+    const u=j/10,k=6.4+u*8.2;
+    pts.push([k*dx+i*dz*.4,.47+sin(PI*u)*(2.97+.39*i),k*dz+i*dx*.4])
+   }
+   wire(land,0xc6f8ff,pts,.027);
+   jets.push({dx,dz,i,o:ball(scene,shine(ivory),0,0,0,.12)})
+  }
+ }
+ for(let i=0;i<19;i++)box(bridge,i%2?ivory:0xffcf79,0,-.08,-6.5-i*.4,3.68,.22,.37);
+ for(let s of [-1,1])box(bridge,amber,s*1.77,.079,-10.1,.12,.14,7.36);
+ batch(bridge);
+ for(let i=0;i<3;i++){
+  const x=(i-1)*1.44;
+  cyl(land,navy,x,.22,-4.88,.37,.45,.44,8);
+  locks.push(ball(scene,shine(navy),x,.99,-4.88,.34,.58,.34,0))
+ }
+ // West. All vanes must follow the pennants pointing inland.
+ for(const [x,z] of [[-24,0],[-21,-2],[-18,0]]){
+  const rotor=group(scene,x,1.56,z);
+  cyl(land,navy,x,.78,z,.088,.15,1.57,9);
+  cyl(land,ivory,x,.13,z,.91,1,.26,12);
+  for(let side of [-1,1]){
+   box(rotor,amber,.57*side,0,0,.19,.19,.55).rotation.y=side*.09;
+   box(rotor,rose,0,0,-.24*side,.31,.23,.31)
+  }
+  box(rotor,ivory,0,0,0,1.99,.11,.14);
+  cyl(rotor,rose,1.06,0,0,.001,.34,.55,5).rotation.z=-PI/2;
+  for(let s of [-1,1])box(rotor,rose,-.84,0,s*.14,.38,.16,.13).rotation.y=s*.57;
+  batch(rotor);
+  for(let s of [-1,1])box(land,amber,x+1.23,.068,z+s*.18,.55,.09,.16).rotation.y=s*.71;
+  wheels.push({x,z,rotor,base:rim(scene,x,.29,z,.94,amber)})
+ }
+ for(const z of [-4.6,4.6]){
+  cyl(land,navy,-21,1.49,z,.059,.09,3,7);
+  for(let i=0;i<5;i++)box(land,i%2?ivory:rose,-20.87+.28*i,2.55,z,.3,.81-i*.14,.09)
+ }
+ // East. Each crystal is protected by its own creature.
+ function creature(x,z,kind,home){
+  const o=group(scene,x,.8,z),body=group(o),wings=[],c=kind?0x6e47d1:0xf56a41;
+  ball(body,c,0,0,0,.65,.59,.56,1);
+  for(let s of [-1,1]){
+   ball(body,ivory,.23*s,.08,.51,.161,.175,.094);
+   ball(body,navy,.23*s,.07,.573,.082,.107,.049);
+   const wing=group(o,.43*s,0,0);
+   if(kind){
+    for(let i=0;i<3;i++)ball(wing,i===1?lilac:0x795ddd,s*(.42+.18*i),.15+.09*i,-.19*i,.58,.14,.19).rotation.z=s*.48;
+    cyl(body,0xffbf4b,.29*s,.59,0,.009,.21,.53,5).rotation.z=-s*.42
+   }else{
+    ball(wing,rose,.29*s,0,0,.29,.45,.23);
+    ball(wing,amber,.32*s,.29,0,.175,.31,.19,0).rotation.z=s*.35;
+    ball(body,0xe35038,.28*s,-.48,.05,.22,.17,.22)
+   }
+   batch(wing);wings.push(wing)
+  }
+  ball(body,amber,0,-.12,.52,.126,.095,.15,0);batch(body);
+  enemies.push({o,wings,home,x,z,kind,life:kind?2:3,stun:0,mark:shade(scene,x,z,.64)})
+ }
+ const lilac=0xd9a5ff;
+ for(const [i,[x,z]] of [[19,-2],[24,0],[19,2]].entries()){
+  cyl(land,navy,x,.24,z,.46,.74,.48,7);
+  const gem=ball(scene,shine([rose,amber,mint][i]),x,1.12,z,.47,.86,.47,0);
+  jewels.push({x,z,gem,barrier:rim(scene,x,.69,z,.91,rose)});
+  creature(x+.64,z+.67,i%2,2)
+ }
+ creature(-21,3.3,1,1);creature(0,24.9,0,3);
+ // South. Golden paths link each mirror to its clockwise neighbour.
+ const layout=[[-3,22],[0,18.5],[3,22]],focus=new T.Vector3(0,1.07,21);
+ for(let i=0;i<3;i++){
+  const [x,z]=layout[i],[tx,tz]=layout[(i+1)%3];
+  const base=group(scene,x,1.07,z),a=Math.atan2(-x,21-z);
+  cyl(land,navy,x,.23,z,.67,.84,.46,9);
+  box(base,amber,0,0,0,1.56,1.39,.21);
+  box(base,0xb3ffff,0,0,.13,1.38,1.18,.06);
+  box(base,azure,0,0,-.13,1.38,1.18,.06);
+  batch(base);
+  const span=hypot(tx-x,tz-z),dir=Math.atan2(tx-x,tz-z);
+  box(land,0xffdea6,(x+tx)/2,.078,(z+tz)/2,.075,.059,span).rotation.y=dir;
+  const arrow=group(land,(x+tx)/2,.082,(z+tz)/2);arrow.rotation.y=dir;
+  for(let s of [-1,1])box(arrow,amber,s*.14,.011,0,.13,.06,.51).rotation.y=-s*.59;
+  mirrors.push({x,z,a,base,ray:box(scene,shine(mint),0,1.07,0,.074,.074,1),baseRing:rim(scene,x,.49,z,.77,amber)})
+ }
+ const sunGem=ball(scene,shine(rose),focus.x,focus.y,focus.z,.53,.88,.53,0);
+ // Golden glints in low outcrops conceal optional treasure.
+ for(const [x,z] of [[3.9,3.5],[-25,-2.7],[24.6,3.1],[-3.9,18.4]]){
+  const stash=group(scene,x,0,z);
+  ball(stash,0x83627c,0,.39,0,.72,.56,.69);
+  ball(stash,0xe3b38a,0,.55,0,.54,.42,.49);
+  ball(stash,amber,0,.94,0,.17,.2,.17,0);batch(stash);
+  caches.push(stash)
+ }
+ batch(land);batch(grass);
+ // Two relics orbit the explorer after their respective shrines awaken.
+ const spool=group(),prism=group();
+ cyl(spool,0x40beba,0,0,0,.13,.13,.36);
+ for(let s of [-1,1])cyl(spool,amber,0,s*.19,0,.2,.2,.068);
+ batch(spool);
+ ball(prism,shine(mint),0,0,0,.197,.31,.197,0);rim(prism,0,0,0,.24,amber);
+ let flight=null,time=0;
+ function initialise(){
+  state.coins??=0;state.won??=false;state.seals??=[false,false,false];state.vanes??=[1,2,3];
+  state.prisms??=[false,false,false];state.sunMirrors??=[2,2,2];state.defeated??=[];state.found??=[]
+ }
+ initialise();
+ const spider=createSpider(api);
+ function refresh(){
+  bridge.visible=state.seals.every(Boolean);
+  spool.visible=state.seals[0];prism.visible=state.seals[1];
+  locks.forEach((g,i)=>g.material.color.setHex(state.seals[i]?mint:navy));
+  wheels.forEach(({rotor,base},i)=>{
+   rotor.rotation.y=state.vanes[i]*PI/2;
+   base.material.color.setHex(state.vanes[i]?amber:mint)
+  });
+  jewels.forEach(({gem,barrier},i)=>{
+   gem.visible=barrier.visible=!state.prisms[i];
+   barrier.material.color.setHex(enemies[i].life?rose:mint)
+  });
+  sunGem.material.color.setHex(state.seals[2]?mint:rose);
+  mirrors.forEach(({x,z,a,base,ray,baseRing},i)=>{
+   const turn=state.sunMirrors[i],dir=a+turn*PI*2/3,len=turn?1.98:hypot(x,21-z);
+   base.rotation.y=dir;ray.rotation.y=dir;ray.scale.z=len;
+   ray.position.set(x+sin(dir)*len/2,1.07,z+cos(dir)*len/2);
+   baseRing.material.color.setHex(turn?amber:mint);ray.material.color.setHex(turn?amber:mint)
+  });
+  caches.forEach((o,i)=>o.visible=!state.found.includes(i))
+ }
+ function reset(){
+  initialise();flight=null;
+  for(let o of drops)scene.remove(o);
+  drops.length=0;
+  enemies.forEach((e,i)=>{
+   e.life=state.defeated.includes(i)?0:e.kind?2:3;e.stun=0;
+   e.o.position.set(e.x,.8,e.z);e.o.visible=e.mark.visible=e.life>0
+  });
+  refresh();spider.reset()
+ }
+ function valid(x,z){
+  return !flight&&(islands.some(([u,v,r])=>hypot(u-x,v-z)<r-.23)||(bridge.visible&&Math.abs(x)<1.64&&z<=-5&&z>=-15))
+ }
+ function reward(i,done){
+  if(done){state.seals[i]=true;[392,494,659,784].forEach((f,j)=>tone(f,.45,j*.11))}
+  refresh();save()
+ }
+ function act(){
+  if(flight)return false;
+  const pad=launch.find(a=>distance(a.x,a.z)<1.8);
+  if(pad){
+   flight={start:pos.clone(),end:new T.Vector3(pad.tx,0,pad.tz),elapsed:0};
+   p.rotation.y=Math.atan2(pad.tx-pos.x,pad.tz-pos.z);
+   tone(392,.31);tone(659,.38,.13);return true
+  }
+  if(!state.seals[0]){
+   const i=wheels.findIndex(v=>distance(v.x,v.z)<1.74);
+   if(i!==-1){
+    state.vanes[i]=(state.vanes[i]+1)%4;tone(state.vanes[i]?392:784,.32);
+    reward(0,state.vanes.every(n=>n===0));return true
+   }
+  }
+  if(!state.seals[1]){
+   const i=jewels.findIndex(v=>distance(v.x,v.z)<1.92);
+   if(i!==-1&&!state.prisms[i]){
+    if(enemies[i].life){tone(142,.23);return false}
+    state.prisms[i]=true;tone(659,.29);reward(1,state.prisms.every(Boolean));return true
+   }
+  }
+  if(!state.seals[2]){
+   const i=mirrors.findIndex(v=>distance(v.x,v.z)<1.87);
+   if(i!==-1){
+    for(let j of [i,(i+1)%3])state.sunMirrors[j]=(state.sunMirrors[j]+1)%3;
+    tone(392+i*110,.29);reward(2,state.sunMirrors.every(n=>!n));return true
+   }
+  }
+  return bridge.visible&&spider.act()
+ }
+ function spill(x,z,n){
+  for(let i=0;i<n;i++)drops.push(ball(scene,shine(amber),x+.38*cos(i*2.4),.63,z+.38*sin(i*2.4),.19,.28,.19,0))
+ }
+ function pulse(){
+  if(flight)return false;
+  if(bridge.visible&&distance(0,-22)<10)return spider.pulse();
+  let hit=false;
+  enemies.forEach((e,i)=>{
+   const v=e.o.position;
+   if(e.life&&distance(v.x,v.z)<3.62){
+    hit=true;e.stun=.48;tone(321,.18);
+    if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
+   }
+  });
+  caches.forEach((o,i)=>{
+   const v=o.position;
+   if(o.visible&&distance(v.x,v.z)<2.78){hit=true;o.visible=false;state.found.push(i);spill(v.x,v.z,5);save()}
+  });
+  return hit
+ }
+ function update(dt){
+  time+=dt;
+  vault.position.copy(camera.position);
+  clouds.position.x=sin(time*.062)*1.55;grass.visible=api.quality()>0;
+  floaters.forEach(([o,y],i)=>{o.position.y=y+.58*sin(time*.8+i);o.rotation.z=.074*sin(time*.5+i)});
+  for(const {dx,dz,i,o} of jets){
+   const u=(time*.46+(i+1)*.33)%1,k=6.4+u*8.2;
+   o.position.set(k*dx+i*dz*.4,.47+sin(PI*u)*(2.97+.39*i),k*dz+i*dx*.4)
+  }
+  if(flight){
+   const f=Math.min(1,(flight.elapsed+=dt)/1.8);
+   pos.lerpVectors(flight.start,flight.end,f*f*(3-2*f));pos.y=4*sin(PI*f);
+   if(f>=1){pos.copy(flight.end);flight=null;tone(784,.36)}
+  }
+  const phi=time*1.85;
+  spool.position.set(pos.x+cos(phi)*.93,pos.y+1.57+.16*sin(phi*2),pos.z+sin(phi)*.93);
+  spool.rotation.z=phi;
+  prism.position.set(pos.x-cos(phi)*.93,pos.y+1.57-.16*sin(phi*2),pos.z-sin(phi)*.93);
+  prism.rotation.y=phi;
+  for(let g of locks)g.rotation.y=phi;
+  for(const {gem} of jewels){gem.rotation.y=phi;gem.position.y=1.18+.1*sin(phi)}
+  sunGem.rotation.y=phi;
+  if(flight)return;
+  for(const e of enemies)if(e.life){
+   const v=e.o.position,[x,z]=islands[e.home],d=distance(v.x,v.z);
+   const chase=distance(x,z)<6.65&&distance(e.x,e.z)<5.2;
+   const a=Math.atan2((chase?pos.x:e.x+sin(phi))-v.x,(chase?pos.z:e.z+cos(phi))-v.z);
+   const speed=e.stun>0?-2.8:chase?e.kind?2.45:1.55:.72;
+   const u=v.x+sin(a)*speed*dt,w=v.z+cos(a)*speed*dt;
+   if(hypot(u-x,w-z)<6.4){v.x=u;v.z=w}
+   e.stun=Math.max(0,e.stun-dt);
+   v.y=e.kind?1.17+.28*sin(time*4):.64+.39*Math.abs(sin(time*3.4));
+   e.o.rotation.y=a;e.o.scale.setScalar(e.stun?.76:1);e.mark.position.set(v.x,.03,v.z);
+   const flap=sin(time*(e.kind?12:4))*.45;e.wings[0].rotation.z=flap;e.wings[1].rotation.z=-flap;
+   if(chase&&d<1.09&&!e.stun&&pos.y<1.08&&hurt())return
+  }
+  for(let i=drops.length-1;i>=0;i--){
+   const o=drops[i],v=o.position,d=distance(v.x,v.z);o.rotation.y=time*3;v.y=.71+.15*sin(phi+i);
+   if(d<4.1){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
+   if(d<.89){scene.remove(o);drops.splice(i,1);state.coins++;tone(980,.17);save()}
+  }
+  if(bridge.visible&&!state.won)spider.update(dt)
+ }
+ reset();
+ return {spawn:[0,0],shots,valid,update,act,pulse,reset,get flying(){return !!flight},
+  hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
+}

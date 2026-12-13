@@ -2,7 +2,8 @@
 const campaign=(()=>{
  const chapters=[
   {name:'Vindö',title:'Fyrens hemlighet',scripts:['gulls.js','boats.js','storm.js','shell.js','game2.js']},
-  {name:'Dimskogen',title:'Skogens sigill',scripts:['forest.js'],build:api=>createForest(api)}
+  {name:'Dimskogen',title:'Skogens sigill',scripts:['forest.js'],build:api=>createForest(api)},
+  {name:'Himmelstopparna',title:'Solspindelns väv',scripts:['spider.js','sky.js'],build:api=>createSky(api)}
  ];
  const key=n=>'vindo.level'+n+'.v1';
  function read(n){
@@ -43,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=6';document.body.appendChild(script)
+   script.src=src+'?v=7';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -75,7 +76,7 @@ const campaign=(()=>{
    o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d)
   }
-  const grounded=()=>pos.y<=.001&&vy<=0;
+  const grounded=()=>!level?.flying&&pos.y<=.001&&vy<=0;
   function hurt(){
    if(!play||inv>0||dead||state.won)return false;
    inv=1.65;tone(108,.41);dead=--hp<=0;return true
@@ -84,7 +85,7 @@ const campaign=(()=>{
    if(!play||dead||state.won)return;
    state.won=true;save();[330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));pause(true)
   }
-  const level=chapter.build({p,pos,state,save,hurt,win,tone,quality:()=>quality,grounded});
+  let level;level=chapter.build({p,pos,state,save,hurt,win,tone,quality:()=>quality,grounded});
   const wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));
   wave.rotation.x=-PI/2;wave.visible=false;scene.add(wave);
   const keys={},pad=$('stick'),canvas=$('view');
@@ -101,15 +102,21 @@ const campaign=(()=>{
    dead=false;level.reset();spawn();inv=1.65;save();tone(145,.4);tone(220,.45,.2)
   }
   function jump(){if(play&&grounded()){vy=6.9;tone(310)}}
-  function act(){if(play)level.act()}
+  function act(){if(play&&!level.flying)level.act()}
   function pulse(){
-   if(!play||attack>0)return;
+   if(!play||level.flying||attack>0)return;
    attack=.52;wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);level.pulse()
   }
   function pause(winning=false){
    play=false;clear();save();menu(state.won);$('menu').hidden=false;$('hud').hidden=true;
    $('sub').textContent=winning?'✦  Banan är klar':'✦  Äventyret pausat';
-   $('intro').textContent=winning?'◆ '+state.coins:'';$('start').textContent='Fortsätt';$('reset').hidden=false
+   const finale=winning&&n===3&&won(1)&&won(2);
+   $('menu').classList.toggle('finale',finale);
+   if(finale){
+    $('sub').textContent='✦  Alla tre banorna är klara  ✦';
+    [523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,1.3,1+i*.16))
+   }
+   $('intro').textContent=finale?'Fyren lyser. Dimman har lättat. Solen är tillbaka över Vindö.':winning?'◆ '+state.coins:'';$('start').textContent='Fortsätt';$('reset').hidden=false
   }
   function begin(){
    clear();started=true;film=-1;play=true;state.seen=true;save();$('film').hidden=true;$('hud').hidden=false;tone(523);tone(784,.3,.11)
@@ -153,18 +160,20 @@ const campaign=(()=>{
    wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*10);wave.material.opacity=(attack-.18)*2.8;
    let x=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+sx;
    let z=+!!(keys.KeyS||keys.ArrowDown)-!!(keys.KeyW||keys.ArrowUp)+sz;
+   if(level.flying)x=z=0;
    let len=hypot(x,z),speed=6.7*dt/Math.max(1,len),dx=(x*cos(yaw)+z*sin(yaw))*speed,dz=(z*cos(yaw)-x*sin(yaw))*speed;
    if(len>.08){
     p.rotation.y=Math.atan2(dx,dz);
     if(level.valid(pos.x+dx,pos.z))pos.x+=dx;
     if(level.valid(pos.x,pos.z+dz))pos.z+=dz
    }
-   vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
+   if(level.flying)vy=0;else{vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0}
    shadow.position.set(pos.x,.03,pos.z);p.visible=inv<=0||sin(clock*28)>-.4;
    body.position.y=Math.abs(sin(clock*11))*(len>.08?.078:.009);body.rotation.z=attack>.31?.2:0;
    legs.forEach((l,i)=>l.rotation.x=(i?1:-1)*(pos.y?.53:len>.08?sin(clock*12)*.76:0));
    level.update(dt);
    if(dead)retry();
+   shadow.visible=!level.flying;if(level.flying)vy=0;
    $('marks').textContent=level.hud();$('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
   }
   const treePos=new T.Vector3();
@@ -175,9 +184,11 @@ const campaign=(()=>{
    if(film>=0)drawFilm(dt);
    else if(!started){camera.position.set(pos.x+4+sin(ms*.00023)*1.5,5,pos.z+7);camera.lookAt(pos.x-3,1.55,pos.z-3)}
    else{
-    let reach=cos(pitch)*7.4;
-    camera.position.set(pos.x+sin(yaw)*reach,1.42+pos.y*.62+sin(pitch)*7.4,pos.z+cos(yaw)*reach);
-    camera.lookAt(pos.x,1.28+pos.y*.62,pos.z)
+    const arena=n===3&&!state.won&&state.seals?.every(Boolean)&&!level.flying?Math.max(0,Math.min(1,(11-hypot(pos.x,pos.z+22))/3)):0;
+    const elevation=pitch+arena*.39,dist=7.4+arena*5.2,reach=cos(elevation)*dist;
+    const focusX=pos.x*(1-.38*arena),focusZ=pos.z-(pos.z+22)*.38*arena;
+    camera.position.set(focusX+sin(yaw)*reach,1.42+pos.y*.62+sin(elevation)*dist,focusZ+cos(yaw)*reach);
+    camera.lookAt(focusX,1.28+pos.y*.62,focusZ)
    }
    for(let o of fade){
     o.getWorldPosition(treePos);
@@ -219,7 +230,7 @@ const campaign=(()=>{
    $('menu').hidden=true;
    if(started||state.seen||state.won||!level.shots?.length)begin();else{film=0;$('film').hidden=false}
   };
-  $('menu').classList.add('forest');$('sub').textContent='✦  '+chapter.title;
+  $('menu').classList.add('forest');if(n===3)$('menu').classList.add('peaks');$('sub').textContent='✦  '+chapter.title;
   document.querySelector('#menu h1').textContent=chapter.name;document.title='Vindö • '+chapter.name;
   $('start').textContent=state.seen||state.won?'Fortsätt  ▶':'Spela  ▶';$('reset').hidden=!(state.seen||state.won);
   campaign.current={level,state,pos,update,pulse,act,jump,hurt,get hp(){return hp},get play(){return play}};
