@@ -258,8 +258,8 @@ function update(dt){
 }
 let joy={x:0,z:0},drag=null,stick=null;
 function clear(){for(let k in keys)keys[k]=false;drag=stick=null;joy.x=joy.z=0;$('knob').style.transform='none'}
-function menu(win=false){play=false;clear();$('menu').hidden=false;$('hud').hidden=true;$('sub').textContent=win?'✦  Skärgården är räddad':'✦  Äventyret pausat';$('intro').textContent=win?'Fyren lyser igen!  ◆ '+state.coins:'';$('start').textContent='Fortsätt';$('reset').hidden=false}
-$('reset').onclick=()=>{if(confirm('Radera dina framsteg på Vindö och börja om?')){try{localStorage.removeItem(key)}catch{}location.reload()}}
+function menu(win=false){campaign.menu(state.won);play=false;clear();$('menu').hidden=false;$('hud').hidden=true;$('sub').textContent=win?'✦  Skärgården är räddad':'✦  Äventyret pausat';$('intro').textContent=win?'Fyren lyser igen!  ◆ '+state.coins:'';$('start').textContent='Fortsätt';$('reset').hidden=false}
+$('reset').onclick=()=>{if(confirm('Börja om på Vindö? Bara framstegen på den här banan raderas.')){try{localStorage.removeItem(key)}catch{}location.reload()}}
 $('start').onclick=()=>{try{audio??=new AudioContext();audio.resume()}catch{}$('menu').hidden=true;if(started||state.seen)begin();else{filmTime=0;$('film').hidden=false}};
 $('pause').onclick=()=>menu();$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
 $('act').onpointerdown=e=>{if(play&&e.button===0)action()?.fn()};
