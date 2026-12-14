@@ -6,7 +6,7 @@ function createSky(api){
   [-21,0,1.35,9,5.6,'MOLNSPOLEN','Västanvinden har tappat sin riktning.'],
   [21,0,1.4,9,5.6,'GRYNINGSPRISMAT','Gryningens färger vilar hos kristallernas väktare.'],
   [0,21,.75,9.5,6.9,'SOLSPEGLARNA','Tre speglar delar samma ljus.'],
-  [0,-22,1.6,12,7,'SOLSPINDELN','Solspindeln fruktar bara Molnspolens ljustråd och prismats puls.']
+  [0,-22,1.6,12,7,'SOLSPINDELN','I norr breder Solspindelns väv ut sig över himlen.']
  ];
  const distance=(x,z)=>hypot(x-pos.x,z-pos.z);
  const islands=[[0,0,7],[-21,0,7],[21,0,7],[0,21,7],[0,-22,9]];
@@ -202,11 +202,13 @@ function createSky(api){
  ball(prism,shine(mint),0,0,0,.197,.31,.197,0);rim(prism,0,0,0,.24,amber);
  let flight=null,time=0;
  function initialise(){
+  state.windEcho=state.windEcho===true;
   state.coins??=0;state.won??=false;state.seals??=[false,false,false];state.vanes??=[1,2,3];
   state.prisms??=[false,false,false];state.sunMirrors??=[2,2,2];state.defeated??=[];state.found??=[]
  }
  initialise();
  const spider=createSpider(api);
+ const weave=createWeave(api,{wire,rim,shine,spill});
  function refresh(){
   bridge.visible=state.seals.every(Boolean);
   spool.visible=state.seals[0];prism.visible=state.seals[1];
@@ -236,10 +238,10 @@ function createSky(api){
    e.life=state.defeated.includes(i)?0:e.kind?2:3;e.stun=0;
    e.o.position.set(e.x,.8,e.z);e.o.visible=e.mark.visible=e.life>0
   });
-  refresh();spider.reset()
+  refresh();spider.reset();weave.reset()
  }
  function valid(x,z){
-  return !flight&&(islands.some(([u,v,r])=>hypot(u-x,v-z)<r-.23)||(bridge.visible&&Math.abs(x)<1.64&&z<=-5&&z>=-15))
+  return !flight&&(weave.valid(x,z)||islands.some(([u,v,r])=>hypot(u-x,v-z)<r-.23)||(bridge.visible&&Math.abs(x)<1.64&&z<=-5&&z>=-15))
  }
  function reward(i,done){
   if(done){state.seals[i]=true;[392,494,659,784].forEach((f,j)=>tone(f,.45,j*.11))}
@@ -247,12 +249,13 @@ function createSky(api){
  }
  function act(){
   if(flight)return false;
-  const pad=launch.find(a=>distance(a.x,a.z)<1.8);
+  const pad=launch.find(a=>distance(a.x,a.z)<1.8)||weave.pad();
   if(pad){
    flight={start:pos.clone(),end:new T.Vector3(pad.tx,0,pad.tz),elapsed:0};
    p.rotation.y=Math.atan2(pad.tx-pos.x,pad.tz-pos.z);
    tone(392,.31);tone(659,.38,.13);return true
   }
+  if(weave.act())return true;
   if(!state.seals[0]){
    const i=wheels.findIndex(v=>distance(v.x,v.z)<1.74);
    if(i!==-1){
@@ -281,18 +284,19 @@ function createSky(api){
  }
  function pulse(){
   if(flight)return false;
+  if(weave.pulse())return true;
   if(bridge.visible&&distance(0,-22)<10)return spider.pulse();
   let hit=false;
   enemies.forEach((e,i)=>{
    const v=e.o.position;
-   if(e.life&&distance(v.x,v.z)<3.62){
+   if(e.life&&distance(v.x,v.z)<(state.windEcho?5.2:3.62)){
     hit=true;e.stun=.48;tone(321,.18);
     if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
    }
   });
   caches.forEach((o,i)=>{
    const v=o.position;
-   if(o.visible&&distance(v.x,v.z)<2.78){hit=true;o.visible=false;state.found.push(i);spill(v.x,v.z,5);save()}
+   if(o.visible&&distance(v.x,v.z)<(state.windEcho?5.2:2.78)){hit=true;o.visible=false;state.found.push(i);spill(v.x,v.z,5);save()}
   });
   return hit
  }
@@ -319,6 +323,7 @@ function createSky(api){
   for(const {gem} of jewels){gem.rotation.y=phi;gem.position.y=1.18+.1*sin(phi)}
   sunGem.rotation.y=phi;
   if(flight)return;
+  weave.update(dt);
   for(const e of enemies)if(e.life){
    const v=e.o.position,[x,z]=islands[e.home],d=distance(v.x,v.z);
    const chase=distance(x,z)<6.65&&distance(e.x,e.z)<5.2;

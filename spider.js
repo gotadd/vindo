@@ -88,7 +88,7 @@ function createSpider(api){
   arrange();tone([294,523,784][chosen.length],.33);return true
  }
  function pulse(){
-  if(!ready()||state.won||phase!=='stun'||distance(spider.position.x,spider.position.z)>4.65)return false;
+  if(!ready()||state.won||phase!=='stun'||distance(spider.position.x,spider.position.z)>(state.windEcho===true?5.2:4.65))return false;
   const v=spider.position;
   rainbow.position.set((pos.x+v.x)/2,1,(pos.z+v.z)/2);
   rainbow.rotation.y=Math.atan2(pos.z-v.z,v.x-pos.x);

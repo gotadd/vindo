@@ -3,7 +3,7 @@ const campaign=(()=>{
  const chapters=[
   {name:'Vindö',title:'Fyrens hemlighet',scripts:['gulls.js','boats.js','storm.js','shell.js','game2.js']},
   {name:'Dimskogen',title:'Skogens sigill',scripts:['roots.js','forest.js'],build:api=>createForest(api)},
-  {name:'Himmelstopparna',title:'Solspindelns väv',scripts:['spider.js','sky.js'],build:api=>createSky(api)}
+  {name:'Himmelstopparna',title:'Solspindelns väv',scripts:['spider.js','weave.js','sky.js'],build:api=>createSky(api)}
  ];
  const key=n=>'vindo.level'+n+'.v1';
  function read(n){
@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=8';document.body.appendChild(script)
+   script.src=src+'?v=9';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -103,8 +103,11 @@ const campaign=(()=>{
   }
   function jump(){if(play&&grounded()){vy=6.9;tone(310)}}
   function act(){if(play&&!level.flying)level.act()}
+  let pulseReach=3.7;
   function pulse(){
    if(!play||level.flying||attack>0)return;
+   pulseReach=n===3&&state.windEcho===true?5.2:3.7;
+   wave.material.color.setHex(pulseReach===5.2?0xffdb94:0x93ffff);
    attack=.52;wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);level.pulse()
   }
   function pause(winning=false){
@@ -157,7 +160,7 @@ const campaign=(()=>{
   function update(dt){
    if(!play)return;
    clock+=dt;attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
-   wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*10);wave.material.opacity=(attack-.18)*2.8;
+   wave.visible=attack>.18;wave.scale.setScalar(.3+Math.min(1,(.52-attack)/.34)*(pulseReach-.3));wave.material.opacity=(attack-.18)*2.8;
    let x=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+sx;
    let z=+!!(keys.KeyS||keys.ArrowDown)-!!(keys.KeyW||keys.ArrowUp)+sz;
    if(level.flying)x=z=0;
@@ -174,6 +177,7 @@ const campaign=(()=>{
    level.update(dt);
    if(dead)retry();
    shadow.visible=!level.flying;if(level.flying)vy=0;
+   $('windEcho').toggleAttribute('hidden',!(n===3&&state.windEcho));
    $('rootLantern').toggleAttribute('hidden',!(n===2&&state.rootLantern));
    $('marks').textContent=level.hud();$('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
   }
