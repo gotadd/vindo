@@ -8,7 +8,7 @@ if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
 if(!Array.isArray(state.opened))state.opened=[];
 state.tideHeart=state.tideHeart===true;
 state.shellAwake=!state.tideHeart&&state.shellAwake===true;
-function maxHP(){return state.tideHeart?6:5}
+function maxHP(){return 5}
 const partial=state.puzzles||{};
 function save(){
  state.puzzles={
@@ -250,7 +250,7 @@ function update(dt){
  if(chase&&d<(m.king?1.75:1.17)&&inv<=0&&pos.y<1&&m.cool<=0){m.cool=.64;loseHeart()}
  }
  for(let i=loot.length-1;i>=0;i--){let {b,n}=loot[i],v=b.position;v.y=.71+.14*sin(t*4);b.rotation.y=t*3;let d=dist(v.x,v.z);
- if(d<3.8){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
+ if(d<(state.tideHeart?6:3.8)){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
  if(d<.89){scene.remove(b);loot.splice(i,1);state.coins+=n;if(n>=2)hp=Math.min(maxHP(),hp+1);tone(965);refresh();save();}}
  if(state.coins>=5&&Math.random()<dt*.55)spark(pos.x,pos.z,gold,pos.y+2.2);
  for(let i=bits.length-1;i>=0;i--){let a=bits[i],v=a.b.position;v.x+=a.x*dt;v.z+=a.z*dt;v.y+=a.v*dt;a.v-=13*dt;a.life-=dt;a.b.scale.setScalar(.16*a.life);if(a.life<0){scene.remove(a.b);bits.splice(i,1)}}

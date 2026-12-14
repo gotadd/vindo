@@ -67,12 +67,19 @@ with sync_playwright() as pw:
  }""")
  assert p.evaluate('state.lit[3]&&shellQuest.active')
  assert bounce()==1
+ p.evaluate('hp=4;refresh()')
  assert bounce()==2
- reward="""state.tideHeart&&maxHP()===6&&hp===6&&lantern.visible&&
+ reward="""state.tideHeart&&maxHP()===5&&hp===5&&lantern.visible&&
   !state.shellAwake&&!shellQuest.active&&!shellQuest.bubble.visible&&
-  $('hp').textContent==='♥'.repeat(6)"""
+  $('hp').textContent==='♥'.repeat(5)"""
  assert p.evaluate(reward)
- print('Two separate reflections, sixth heart and lantern OK',flush=True)
+ assert p.evaluate('''()=>{
+  const coins=state.coins;
+  drop(pos.x+5.8,pos.z);drop(pos.x+6.2,pos.z);
+  for(let i=0;i<30;i++)update(.025);
+  return state.coins===coins+1&&loot.some(a=>dist(a.b.position.x,a.b.position.z)>6)
+ }''')
+ print('Two separate reflections, healing, five hearts and six-unit magnet OK',flush=True)
  p.reload(timeout=60000)
  p.tap('#start')
  assert p.evaluate(reward)

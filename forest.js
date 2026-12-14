@@ -209,7 +209,17 @@ function createForest(api){
    edge.material.color.setHex(color);core.material.color.setHex(color)
   })
  }
+ const shardMaterial=bright(amber);
+ function drop(x,z,n=1){
+  for(let i=0;i<n;i++){
+   const a=i*2.4,r=Math.sqrt(i)*.39;
+   loot.push(ball(scene,shardMaterial,x+cos(a)*r,.59,z+sin(a)*r,.18,.27,.18,0))
+  }
+ }
+ const roots=createRoots(api,{line,loop,bright,drop});
  function reset(){
+  state.rootLantern=state.rootLantern===true;
+  roots.reset();
   state.coins??=0;state.seals??=[false,false,false];state.mirrors??=[1,2];state.bloom??=0;
   state.defeated??=[];state.won??=false;
   chime.visible=state.seals[0];moss.visible=state.seals[1];burst=0;strike.visible=false;echo=0;beat=flash=-1;pop=0;landed=boss=ready=wave.visible=aura.visible=false;hits=0;real=0;cooldown=radius=0;
@@ -227,12 +237,14 @@ function createForest(api){
   [523,659,784,1047].forEach((v,k)=>tone(v,.57,k*.13))
  }
  function valid(x,z){
+  if(x < -36)return roots.valid(x,z);
   const r=hypot(x,z);
   if(hypot(x/23.25,z/20.43)>1)return false;
   if(r<7.2&&(r>5.55||!bridge.visible)&&!(bridge.visible&&Math.abs(x)<1.55&&z>5))return false;
   return !grove.some(([u,v])=>hypot(x-u,z-v)<1.12)
  }
  function act(){
+  if(roots.act())return true;
   if(!state.seals[0]){
    const i=keys.findIndex(k=>distance(k.x,0)<1.93);
    if(i>=0){
@@ -253,6 +265,7 @@ function createForest(api){
   return false
  }
  function pulse(){
+  if(roots.pulse())return true;
   if(boss&&ready&&state.seals[1]&&distance(moths[real].m.position.x,-1)<3.15){
    burst=.56;strike.visible=true;strike.position.copy(moths[real].m.position);
    strike.quaternion.copy(camera.quaternion);strike.scale.setScalar(.3);
@@ -265,11 +278,11 @@ function createForest(api){
   foes.forEach((f,i)=>{
    const v=f.wisp.position;
    if(f.life&&distance(v.x,v.z)<3.75){
-    f.stun=.51;tone(350,.23);
+    f.stun=state.rootLantern?1:.51;tone(350,.23);
     if(--f.life===0){
      f.wisp.visible=f.shadow.visible=false;
      state.defeated.push(i);save();
-     for(let k=-1;k<=1;k++)loot.push(ball(scene,bright(amber),v.x+k*.36,.59,v.z,.18,.27,.18,0))
+     drop(v.x,v.z,3)
     }
    }
   });
@@ -311,6 +324,7 @@ function createForest(api){
    }
    if(api.grounded())landed=false
   }
+  roots.update(dt);
   for(const f of foes)if(f.life){
    const v=f.wisp.position,d=distance(v.x,v.z),chase=d<5&&distance(f.x,f.z)<6;
    f.stun=Math.max(0,f.stun-dt);
@@ -324,7 +338,7 @@ function createForest(api){
   for(let i=loot.length-1;i>=0;i--){
    const item=loot[i],v=item.position,d=distance(v.x,v.z);
    item.rotation.y=time*3;
-   if(d<4.2){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
+   if(d<(state.rootLantern?9:4.2)){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
    if(d<.87){state.coins++;tone(895,.2);scene.remove(item);loot.splice(i,1);save()}
   }
   if(state.won)return;

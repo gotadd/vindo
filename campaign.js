@@ -2,7 +2,7 @@
 const campaign=(()=>{
  const chapters=[
   {name:'Vindö',title:'Fyrens hemlighet',scripts:['gulls.js','boats.js','storm.js','shell.js','game2.js']},
-  {name:'Dimskogen',title:'Skogens sigill',scripts:['forest.js'],build:api=>createForest(api)},
+  {name:'Dimskogen',title:'Skogens sigill',scripts:['roots.js','forest.js'],build:api=>createForest(api)},
   {name:'Himmelstopparna',title:'Solspindelns väv',scripts:['spider.js','sky.js'],build:api=>createSky(api)}
  ];
  const key=n=>'vindo.level'+n+'.v1';
@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=7';document.body.appendChild(script)
+   script.src=src+'?v=8';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -174,6 +174,7 @@ const campaign=(()=>{
    level.update(dt);
    if(dead)retry();
    shadow.visible=!level.flying;if(level.flying)vy=0;
+   $('rootLantern').toggleAttribute('hidden',!(n===2&&state.rootLantern));
    $('marks').textContent=level.hud();$('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
   }
   const treePos=new T.Vector3();
