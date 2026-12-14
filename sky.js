@@ -237,7 +237,55 @@ function createSky(api){
   });
   caches.forEach((o,i)=>o.visible=!state.found.includes(i))
  }
+ // The moon jelly floats above the southern shore, separate from crystal guardians.
+ const jelly=group(scene,4,1.34,25),bell=group(jelly),tendrils=[];
+ jelly.name='Molnmanet';
+ ball(bell,0x8061ed,0,0,0,.84,.59,.84);
+ ball(bell,0xe4bfff,0,.25,0,.61,.41,.61);
+ for(let i=0;i<8;i++){
+  const a=i*PI/4,x=.56*sin(a),z=.56*cos(a);
+  ball(bell,i%2?mint:lilac,x,-.21,z,.36,.25,.36);
+  const strand=group(jelly,x,-.25,z);
+  for(let j=0;j<4;j++)ball(strand,j===3?mint:lilac,.07*sin(i+j),-.18*j,0,.086,.14,.086);
+  batch(strand);tendrils.push(strand)
+ }
+ for(const s of [-1,1]){
+  ball(bell,navy,s*.23,.06,.795,.079,.13,.06);
+  ball(bell,ivory,s*.23,.102,.845,.035)
+ }
+ batch(bell);
+ const mist=rim(scene,4,.09,25,1.05,mint);
+ const veil=mesh(mist,new T.CircleGeometry(1,36),new T.MeshBasicMaterial({color:lilac,transparent:true,opacity:.32,depthWrite:false}),0,0,0,1,1,1);
+ let jellyLife,flash=0,fogTime=0;
+ const bolts=Array.from({length:3},(_,i)=>{
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(10*3),3));
+  const beam=new T.Line(geometry,new T.LineBasicMaterial({color:[mint,ivory,lilac][i]}));
+  beam.frustumCulled=false;scene.add(beam);return beam
+ });
+ function damage(e,i){
+  const v=e.o.position;
+  e.stun=.48;tone(321,.18);
+  if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
+ }
+ function cast(){
+  flash=.45;
+  const targets=enemies.map((e,i)=>({e,i,d:distance(e.o.position.x,e.o.position.z)}))
+   .filter(a=>a.e.life&&a.d<=9).sort((a,b)=>a.d-b.d).slice(0,3);
+  targets.forEach(({e,i},k)=>{
+   const beam=bolts[k],points=beam.geometry.attributes.position,v=e.o.position;
+   beam.visible=true;
+   for(let j=0;j<10;j++){
+    const u=j/9;
+    points.setXYZ(j,pos.x+(v.x-pos.x)*u,1.1+(v.y-1.1)*u+sin(u*PI)*(1.6+.55*(j%2)),pos.z+(v.z-pos.z)*u)
+   }
+   points.needsUpdate=true;damage(e,i)
+  })
+ }
  function reset(){
+  fogTime=0;jellyLife=state.cloudJelly===true?0:2;
+  jelly.visible=mist.visible=!!jellyLife;mist.material.color.setHex(mint);
+  flash=0;bolts.forEach(b=>b.visible=false);
   initialise();flight=null;
   for(let o of drops)scene.remove(o);
   drops.length=0;
@@ -295,11 +343,16 @@ function createSky(api){
   if(weave.pulse())return true;
   if(bridge.visible&&distance(0,-22)<10)return spider.pulse();
   let hit=false;
+  if(jellyLife&&distance(4,25)<(state.windEcho?5.2:3.62)){
+   hit=true;mist.material.color.setHex(amber);tone(825,.28);
+   if(--jellyLife===0){
+    state.cloudJelly=true;jelly.visible=mist.visible=false;spill(4,25,3);save()
+   }
+  }
   enemies.forEach((e,i)=>{
    const v=e.o.position;
    if(e.life&&distance(v.x,v.z)<(state.windEcho?5.2:3.62)){
-    hit=true;e.stun=.48;tone(321,.18);
-    if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
+    hit=true;damage(e,i)
    }
   });
   caches.forEach((o,i)=>{
@@ -310,6 +363,24 @@ function createSky(api){
  }
  function update(dt){
   time+=dt;
+  if(jellyLife){
+   const beat=sin(time*(jellyLife===1?6:3));
+   jelly.position.y=1.36+.19*beat;bell.scale.set(1+.08*beat,1-.13*beat,1+.08*beat);
+   tendrils.forEach((s,i)=>s.rotation.z=.38*sin(4*time+i));
+   const near=!flight&&distance(4,25)<4.2;
+   const before=fogTime;
+   fogTime=near?fogTime+dt:0;
+   if(before<1.6&&fogTime>=1.6)tone(310,.42);
+   const warning=Math.min(1,Math.max(0,(fogTime-1.6)/1.4));
+   mist.material.color.setHex(warning?rose:jellyLife===1?amber:mint);
+   mist.scale.setScalar(1.05+.17*beat*(1-warning)+1.15*warning);
+   veil.material.opacity=.25+.11*beat+warning*.34;
+   if(fogTime>=3){
+    fogTime=0;tone(185,.18);
+    if(distance(4,25)<2.2&&pos.y<.46&&hurt())return
+   }
+  }
+  if(flash>0&&(flash-=dt)<=0)bolts.forEach(b=>b.visible=false);
   vault.position.copy(camera.position);
   clouds.position.x=sin(time*.062)*1.55;grass.visible=api.quality()>0;
   floaters.forEach(([o,y],i)=>{o.position.y=y+.58*sin(time*.8+i);o.rotation.z=.074*sin(time*.5+i)});
@@ -363,6 +434,6 @@ function createSky(api){
  }
  reset();
  const pendingLoot=()=>drops.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,0],pendingLoot,shots,valid,update,act,pulse,reset,get flying(){return !!flight},
+ return {spawn:[0,0],pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
   hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
 }

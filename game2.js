@@ -7,6 +7,8 @@ state.won=state.won===true&&state.lit.every(Boolean);
 if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
 if(!Array.isArray(state.opened))state.opened=[];
 state.tideHeart=state.tideHeart===true;
+state.starFound=state.starFound===true;
+if(!state.starFound||![0,1,2,3].includes(state.starCharges))state.starCharges=0;
 state.shellAwake=!state.tideHeart&&state.shellAwake===true;
 function maxHP(){return 5}
 const partial=state.puzzles||{};
@@ -192,11 +194,94 @@ for(const [i,m] of foes.entries())if(state.lit[m.king?6:1]||state.defeated.inclu
 }
 for(const [x,z,n] of readLoot(state))drop(x,z,n);
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
+const strandStar=createStrandStar();
+function createStrandStar(){
+ const o=group(scene,23,.57,-29.6),body=group(o),arms=[],shine=luminous(0x66fff1);
+ const shadow=shade(scene,23,-29.6,.7),core=ball(body,shine,0,.24,0,.28);
+ const crown=ring(body,0,.19,0,.29,luminous(gold));crown.rotation.x=PI/2;
+ ball(body,0xf25969,0,0,0,.47,.29,.47);
+ for(let i=0;i<5;i++){
+  const arm=group(body);arm.rotation.y=i*2*PI/5;
+  ball(arm,0xff7965,0,0,.48,.235,.18,.47);
+  ball(arm,0xffb345,0,0,.83,.116,.11,.25);
+  for(let j=0;j<3;j++)ball(arm,cream,0,.176-j*.022,.43+j*.17,.061-j*.01);
+  batch(arm);arms.push(arm)
+ }
+ for(const side of [-1,1]){
+  ball(o,ink,side*.13,.045,.41,.068,.084,.057);
+  ball(o,cream,side*.13+.018,.079,.456,.024)
+ }
+ const swirl=group(),charges=group();
+ for(let i=0;i<15;i++)ball(swirl,shine,0,0,0,.095,.105,.18,0);
+ for(let i=0;i<3;i++)ball(charges,shine,0,0,0,.09,.13,.09,0);
+ let angle,dir,open,flare;
+ function reset(){
+  angle=open=flare=0;dir=1;o.position.set(23,.57,-29.6);
+  shadow.position.set(23,.025,-29.6);shadow.visible=o.visible=!state.starFound;
+  core.visible=swirl.visible=charges.visible=false
+ }
+ function hit(){
+  const {x,z}=o.position;
+  if(state.starFound||dist(x,z)>=pulseRadius())return;
+  if(!open){
+   open=1.8;core.visible=true;spark(x,z,teal);tone(730,.25);tone(980,.22,.11);return
+  }
+  state.starFound=true;state.starCharges=3;o.visible=shadow.visible=false;
+  for(let i=-1;i<=1;i++)drop(x+i*.55,z+.38*Math.abs(i),1);
+  flare=1.25;swirl.position.set(x,.35,z);swirl.visible=true;
+  [660,880,1100].forEach((f,i)=>tone(f,.38,.09*i));save()
+ }
+ function update(dt){
+  if(o.visible){
+   open=Math.max(0,open-dt);
+   const v=o.position;
+   if(!open&&dist(v.x,v.z)<5.5){
+    if(Math.abs(pos.x-v.x)>.55)dir=pos.x<v.x?1:-1;
+    angle=Math.max(-.15,Math.min(.4,angle+dir*dt*.32))
+   }
+   const radius=5.6+Math.min(1,Math.abs(angle)*6)*1.12;
+   v.set(23+radius*sin(angle),.57+.075*sin(t*4),-24-radius*cos(angle));
+   shadow.position.set(v.x,.025,v.z);
+   body.rotation.x=.39;body.rotation.y=t*.66;
+   arms.forEach((a,i)=>a.rotation.x=open?.47:.19*sin(4*t+i*1.26));
+   core.visible=open>0;core.scale.setScalar(.2+.12*open+.036*sin(t*13));
+   crown.scale.setScalar(open?1.32:1)
+  }
+  if(flare>0){
+   flare=Math.max(0,flare-dt);swirl.visible=flare>0;
+   swirl.children.forEach((b,i)=>{
+    const a=flare*7+i*.42,r=flare*(.45+i*.08);
+    b.position.set(r*cos(a),1.7*(1.25-flare)+i*.049,r*sin(a));b.rotation.y=-a;b.scale.setScalar(.13*flare)
+   })
+  }
+  charges.visible=state.starCharges>0;
+  if(charges.visible){
+   charges.position.copy(pos);
+   charges.children.forEach((b,i)=>{
+    b.visible=i<state.starCharges;
+    const a=t*3+i*2*PI/state.starCharges;
+    b.position.set(.82*cos(a),.58+.14*sin(a*2),.82*sin(a))
+   })
+  }
+ }
+ reset();return {o,core,hit,reset,update}
+}
+let waveRadius=0;
 function pulse(){
  if(!play||attack>0)return;attack=.52;rescue();storm.pulse();shellQuest.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
- for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<pulseRadius()-.15){
+ const powered=state.starCharges>0;
+ waveRadius=pulseRadius()+(powered?2.4:0);
+ wave.material.color.setHex(powered?0x12ffca:0x93ffff);
+ if(powered){state.starCharges--;tone(744,.29);spark(pos.x,pos.z,teal,pos.y+.53)}
+ strandStar.hit();magic.update(0);
+ hitTargets(waveRadius,false);
+ if(powered)save()
+}
+const magic=createMagic(1,state,pos,()=>play,()=>hitTargets(7,true),tone);
+function hitTargets(reach,whirl){
+ for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<reach-(whirl?0:.15)){
  a.o.visible=false;spark(a.x,a.z,0xff854e);drop(a.x,a.z,2);state.opened.push(a.id);tone(610);save()}
- for(let m of foes){let {x,z}=m.o.position;if(m.h&&dist(x,z)<pulseRadius()){m.h--;m.cool=.48;spark(x,z,0xb799ff);tone(480);
+ for(let m of foes){let {x,z}=m.o.position;if(m.h&&!(whirl&&m.king)&&dist(x,z)<(m.king?pulseRadius():reach)){m.h=Math.max(0,m.h-(whirl?3:1));m.cool=.48;spark(x,z,0xb799ff);tone(480);
  if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else checkpoint(1,foes.every(f=>f.king||!f.h))}}}
 }
 function valid(x,z){
@@ -227,6 +312,7 @@ function winLevel(){
 function retryLevel(){
  storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=maxHP();inv=1.65;
  pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
+ state.starFound=false;state.starCharges=0;strandStar.reset();magic.update(0);
  state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
  for(let a of things){a.x=a.homeX;a.z=a.homeZ;a.o.position.set(a.x,0,a.z);a.lock=false;a.o.visible=true}
  for(let m of foes){
@@ -254,10 +340,11 @@ function steer(){
 function update(dt){
  storm.update(dt);
  shellQuest.update(dt);
+ strandStar.update(dt);magic.update(dt);
  if(!play)return;
  explore(dt);
  attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
- wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*(pulseRadius()-.3)/.34);wave.material.opacity=(attack-.18)*2.8;
+ wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*(waveRadius-.3)/.34);wave.material.opacity=(attack-.18)*2.8;
  let [dx,dz]=steer(),speed=dt*(held?4.8:6.7);walking=hypot(dx,dz)>.08;
  if(walking){p.rotation.y=Math.atan2(dx,dz);if(valid(pos.x+dx*speed,pos.z))pos.x+=dx*speed;if(valid(pos.x,pos.z+dz*speed))pos.z+=dz*speed}
  vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
@@ -286,7 +373,9 @@ function clear(){for(let k in keys)keys[k]=false;drag=stick=null;joy.x=joy.z=0;$
 function menu(win=false){campaign.menu(state.won);play=false;clear();$('menu').hidden=false;$('hud').hidden=true;$('sub').textContent=win?'✦  Skärgården är räddad':'✦  Äventyret pausat';$('intro').textContent=win?'Fyren lyser igen!  ◆ '+state.coins:'';$('start').textContent='Fortsätt';$('reset').hidden=false}
 $('reset').onclick=()=>{if(confirm('Börja om på Vindö? Bara framstegen på den här banan raderas.')){try{localStorage.removeItem(key)}catch{}location.reload()}}
 $('start').onclick=()=>{try{audio??=new AudioContext();audio.resume()}catch{}$('menu').hidden=true;if(started||state.seen)begin();else{filmTime=0;$('film').hidden=false}};
-$('pause').onclick=()=>menu();$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
+$('pause').onpointerdown=e=>{if(e.button===0&&play)menu()};
+$('pause').onclick=e=>{if(e.detail===0&&play)menu()};
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
 $('act').onpointerdown=e=>{if(play&&e.button===0)action()?.fn()};
 $('act').onclick=e=>{if(play&&e.detail===0)action()?.fn()};
 $('pulse').onpointerdown=pulse;$('jump').onpointerdown=jump;

@@ -137,7 +137,7 @@ function createForest(api){
  const insects=new T.Points(motes,new T.PointsMaterial({color:0xc9ff98,size:.081,transparent:true,opacity:.87}));
  scene.add(insects);
  // Marsh wisps hide behind floating leaf masks. Two pulses release their drops.
- for(const [x,z] of [[-8,11],[9,10],[-10,-9],[10,-9]]){
+ for(const [x,z] of [[-8,11],[9,10],[-10,-9]]){
   const wisp=group(scene,x,1,z);
   ball(wisp,0x542a70,0,0,0,.63,.67,.55);
   for(let s of [-1,1]){
@@ -147,6 +147,90 @@ function createForest(api){
    ball(wisp,lilac,s*.62,-.28,0,.17,.21,.18)
   }
   batch(wisp);foes.push({x,z,wisp,shadow:shade(scene,x,z,.59),life:2,stun:0})
+ }
+ // Slot 3 used to be a wisp. Keep its saved defeat ID when upgrading.
+ const frog=group(scene,10,.61,-9),skin=group(frog);
+ frog.name="Sporgroda";
+ ball(skin,0x459845,0,-.08,-.13,.77,.57,.74);
+ ball(skin,0xbfe37d,0,-.08,.32,.6,.47,.45);
+ ball(skin,0x74d94c,0,.32,.18,.81,.39,.69);
+ for(const side of [-1,1]){
+  ball(skin,0x3e9432,side*.62,-.25,-.28,.42,.33,.51);
+  ball(skin,0x78cd35,side*.65,-.48,.06,.33,.12,.43);
+  ball(skin,0x73c740,side*.418,.58,.42,.28);
+  ball(skin,0xffebb5,side*.418,.6,.543,.212);
+  ball(skin,night,side*.416,.6,.673,.124,.152,.1);
+  ball(skin,0xffffff,side*.417-.042,.668,.759,.044);
+  ball(skin,0xffad48,side*.54,.266,.678,.116,.059,.068);
+  for(let i=0;i<3;i++)ball(skin,0xd7f94e,side*(.29+i*.1),-.48,.6+.05*sin(i*1.6),.072,.09,.149,0)
+ }
+ line(skin,night,[[-.26,.234,.812],[0,.188,.841],[.26,.234,.812]],.022);
+ batch(skin);
+ const collar=group(frog,0,.065,0);
+ for(let i=0;i<12;i++){
+  const a=i*PI/6;
+  ball(collar,i%2?0xa9ff8c:0x55ffe0,.82*sin(a),0,.79*cos(a),.118,.088,.232,0).rotation.y=a
+ }
+ batch(collar);collar.children[0].material=new T.MeshBasicMaterial({vertexColors:true});
+ const landing=loop(scene,0xdfff65,10,.076,-9,1.08);
+ const jumper={x:10,z:-9,wisp:frog,shadow:shade(scene,10,-9,.85),life:2,stun:0};
+ foes.push(jumper);
+ let hopTime=0,wait=0,fromX,fromZ,toX,toZ,sleep=0;
+ const dust=new T.BufferGeometry(),dustPos=new T.BufferAttribute(new Float32Array(84*3),3);
+ dust.setAttribute('position',dustPos);
+ const spores=new T.Points(dust,new T.PointsMaterial({color:0xc2ff84,size:.118,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending}));
+ scene.add(spores);spores.visible=false;spores.frustumCulled=false;
+ function calmFrog(){
+  hopTime=wait=0;landing.visible=false;
+  collar.scale.setScalar(1);frog.scale.setScalar(1);frog.position.y=.61
+ }
+ function cast(){
+  for(const f of foes)if(f!==jumper&&f.life&&distance(f.wisp.position.x,f.wisp.position.z)<=7)f.asleep=4
+ }
+ function scatterSpores(){
+  sleep=4;spores.visible=true;landing.visible=false;tone(659,.55);tone(988,.62,.18)
+ }
+ function drift(dt){
+  if(!sleep)return;
+  sleep=Math.max(0,sleep-dt);spores.visible=sleep>0;
+  spores.material.opacity=Math.min(.94,sleep*2);
+  const age=4-sleep,v=frog.position;
+  for(let i=0;i<84;i++){
+   const to=foes[i%3].wisp.position,u=Math.min(1,age/(.84+.112*(i%9)));
+   const a=i*2.4+age*(1.7+i%2),r=u*(.52+i%6*.113+sin(u*PI)*2.1);
+   dustPos.setXYZ(i,v.x+(to.x-v.x)*u+cos(a)*r,.78+sin(u*PI)*(2+i%4)+.44*sin(a*1.23),v.z+(to.z-v.z)*u+sin(a)*r)
+  }
+  dustPos.needsUpdate=true
+ }
+ function hop(dt){
+  const v=frog.position,d=distance(v.x,v.z),chase=d<6.2&&distance(10,-9)<7;
+  if(jumper.stun>0){calmFrog();frog.scale.y=.8;return}
+  if(!hopTime){
+   wait=Math.max(0,wait-dt);
+   frog.scale.y=1+.046*sin(time*4);
+   if(wait||(!chase&&hypot(v.x-10,v.z+9)<.1))return;
+   // Lock the landing point once. A 1.9-unit stride per 1.28 s is under 1.5 units/s.
+   fromX=v.x;fromZ=v.z;
+   const dx=(chase?pos.x:10)-v.x,dz=(chase?pos.z:-9)-v.z;
+   const step=Math.min(1,1.9/Math.max(.001,hypot(dx,dz)));
+   toX=v.x+dx*step;toZ=v.z+dz*step;
+   if(!valid(toX,toZ)){toX=v.x;toZ=v.z}
+   landing.position.set(toX,.076,toZ);landing.visible=true;
+   frog.rotation.y=Math.atan2(dx,dz);if(chase)tone(210,.24)
+  }
+  hopTime+=dt;
+  if(hopTime<.7){
+   const wind=hopTime/.7;collar.scale.setScalar(1+.47*wind);
+   frog.scale.y=1-.31*wind;landing.scale.setScalar(1.37-.32*wind);return
+  }
+  const u=Math.min(1,(hopTime-.7)/.58);
+  collar.scale.setScalar(1+.15*(1-u));frog.scale.y=1;
+  v.set(fromX+(toX-fromX)*u,.61+5.9*u*(1-u),fromZ+(toZ-fromZ)*u);
+  jumper.shadow.position.set(v.x,.03,v.z);
+  if(u===1){
+   calmFrog();wait=.54;
+   if(distance(v.x,v.z)<1.07&&pos.y<.8)hurt()
+  }
  }
  // Dimmal and two reflections.
  const moths=[];
@@ -224,7 +308,7 @@ function createForest(api){
  const roots=createRoots(api,{line,loop,bright,drop});
  function reset(){
   state.rootLantern=state.rootLantern===true;
-  roots.reset();
+  roots.reset();calmFrog();sleep=0;spores.visible=false;
   state.coins??=0;state.seals??=[false,false,false];state.mirrors??=[1,2];state.bloom??=0;
   state.defeated??=[];state.won??=false;
   chime.visible=state.seals[0];moss.visible=state.seals[1];burst=0;strike.visible=false;echo=0;beat=flash=-1;pop=0;landed=boss=ready=wave.visible=aura.visible=false;hits=0;real=0;cooldown=radius=0;
@@ -233,8 +317,8 @@ function createForest(api){
   loot.length=0;
   for(const [x,z,n] of readLoot(state))if(n===1)drop(x,z);
   foes.forEach(({x,z,wisp,shadow},i)=>{
-   const f=foes[i];f.life=state.defeated.includes(i)?0:2;f.stun=0;
-   wisp.position.set(x,1,z);shadow.position.set(x,.03,z);wisp.visible=shadow.visible=f.life>0
+   const f=foes[i];f.life=state.defeated.includes(i)?0:2;f.stun=f.asleep=0;
+   wisp.scale.setScalar(1);wisp.position.set(x,f===jumper?.61:1,z);shadow.position.set(x,.03,z);wisp.visible=shadow.visible=f.life>0
   });refresh()
  }
  function earn(i){
@@ -287,6 +371,7 @@ function createForest(api){
     f.stun=state.rootLantern?1:.51;tone(350,.23);
     if(--f.life===0){
      f.wisp.visible=f.shadow.visible=false;
+     if(f===jumper)scatterSpores();
      state.defeated.push(i);drop(v.x,v.z,3);save()
     }
    }
@@ -340,10 +425,13 @@ function createForest(api){
    }
    if(api.grounded())landed=false
   }
-  roots.update(dt);
+  roots.update(dt);drift(dt);
   for(const f of foes)if(f.life){
    const v=f.wisp.position,d=distance(v.x,v.z),chase=d<5&&distance(f.x,f.z)<6;
    f.stun=Math.max(0,f.stun-dt);
+   if(f===jumper){hop(dt);continue}
+   f.asleep=Math.max(0,f.asleep-dt);
+   if(f.asleep>0){f.wisp.scale.set(1,.55,1);continue}
    const a=Math.atan2((chase?pos.x:f.x+sin(time))-v.x,(chase?pos.z:f.z+cos(time))-v.z);
    const step=dt*(f.stun>0?-2.8:chase?1.55:.75);
    if(valid(v.x+sin(a)*step,v.z+cos(a)*step)){v.x+=sin(a)*step;v.z+=cos(a)*step}
@@ -388,5 +476,5 @@ function createForest(api){
  }
  reset();
  const pendingLoot=()=>loot.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,14],pendingLoot,shots,valid,update,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
+ return {spawn:[0,14],pendingLoot,shots,valid,update,cast,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
 }

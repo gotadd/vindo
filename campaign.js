@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=11';document.body.appendChild(script)
+   script.src=src+'?v=13';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -102,6 +102,7 @@ const campaign=(()=>{
   level=chapter.build({p,pos,state,save,collect,hurt,win,tone,quality:()=>quality,yaw:()=>yaw,grounded});
   const wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));
   wave.rotation.x=-PI/2;wave.visible=false;scene.add(wave);
+  const magic=createMagic(n,state,pos,()=>play&&!dead&&!level.flying,level.cast,tone);
   const keys={},pad=$('stick'),canvas=$('view');
   let sx=0,sz=0,stick=null,drag=null;
   function center(){stick=null;sx=sz=0;$('knob').style.transform='none'}
@@ -113,7 +114,7 @@ const campaign=(()=>{
   function retry(){
    for(let k of Object.keys(state))delete state[k];
    Object.assign(state,{won:false,coins:0,seen:true});
-   dead=false;healTime=0;level.reset();spawn();inv=1.65;save();tone(145,.4);tone(220,.45,.2)
+   dead=false;healTime=0;level.reset();magic.update(0);spawn();inv=1.65;save();tone(145,.4);tone(220,.45,.2)
   }
   function jump(){if(play&&grounded()){vy=6.9;tone(310)}}
   function act(){if(play&&!level.flying)level.act()}
@@ -122,7 +123,7 @@ const campaign=(()=>{
    if(!play||level.flying||attack>0)return;
    pulseReach=n===3&&state.windEcho===true?5.2:3.7;
    wave.material.color.setHex(pulseReach===5.2?0xffdb94:0x93ffff);
-   attack=.52;wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);level.pulse()
+   attack=.52;wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);level.pulse();magic.update(0)
   }
   function pause(winning=false){
    play=false;clear();save();menu(state.won);$('menu').hidden=false;$('hud').hidden=true;
@@ -188,7 +189,7 @@ const campaign=(()=>{
    if(level.flying)vy=0;else{vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0}
    shadow.position.set(pos.x,.03,pos.z);p.visible=inv<=0||sin(clock*28)>-.4;
    animateHero(clock,len>.08,pos.y>0,!!level.flying,attack);
-   level.update(dt);
+   level.update(dt);magic.update(dt);
    if(dead)retry();
    shadow.visible=!level.flying;if(level.flying)vy=0;
    $('windEcho').toggleAttribute('hidden',!(n===3&&state.windEcho));
@@ -237,7 +238,9 @@ const campaign=(()=>{
   };
   canvas.onpointerup=e=>{if(e.pointerId===drag?.id){if(drag.m<6)pulse();drag=null}};canvas.onpointercancel=()=>drag=null;
   $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
-  $('pause').onclick=()=>pause();$('skip').onclick=begin;
+  $('pause').onpointerdown=e=>{if(e.button===0&&play)pause()};
+  $('pause').onclick=e=>{if(e.detail===0&&play)pause()};
+  $('skip').onclick=begin;
   for(let [name,fn] of Object.entries({act,pulse,jump})){
    $(name).onpointerdown=e=>{if(e.button===0)fn()};$(name).onclick=e=>{if(!e.detail)fn()}
   }
