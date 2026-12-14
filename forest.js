@@ -177,17 +177,22 @@ function createForest(api){
  cyl(chime,amber,0,.03,0,.09,.19,.28,10);
  cyl(chime,0xffe994,0,-.12,0,.222,.236,.065,10);
  ball(chime,0xee7627,0,.2,0,.073);
- ball(chime,bright(amber),0,-.185,0,.078);
- ball(moss,bright(jade),0,.085,0,.164,.296,.164,0);
+ batch(chime);
+ const clapper=ball(chime,bright(amber),0,-.185,0,.078);
+ const leaves=group(moss);
+ const ember=ball(moss,bright(jade),0,.085,0,.164,.296,.164,0);
  for(let i=0;i<5;i++){
-  const leaf=group(moss);leaf.rotation.y=i*PI*.4;
+  const leaf=group(leaves);leaf.rotation.y=i*PI*.4;
   ball(leaf,0x68bb50,0,-.08,.149,.096,.226,.083,0).rotation.x=.69
  }
+ batch(leaves);
  const mossRing=loop(moss,jade,0,-.06,0,.31),echoRing=loop(chime,amber,0,0,0,.32);
  for(let i=0;i<13;i++){
   const petal=ball(strike,bright(i%2?jade:amber),cos(i*2*PI/13),sin(i*2*PI/13),0,.117,.225,.1,0);
   petal.rotation.z=i*2*PI/13-PI/2
  }
+ batch(strike);
+ strike.children[0].material=new T.MeshBasicMaterial({vertexColors:true});
  let burst=0;
  const wave=loop(scene,0xff9cdb,0,.25,-1,1),aura=loop(scene,jade,0,.22,0,.9);
  let time=0,echo=0,beat=-1,flash=-1,pop=0,landed=false,boss=false,ready=false,hits=0,real=0,radius=0,cooldown=0;
@@ -291,11 +296,22 @@ function createForest(api){
  function update(dt){
   time+=dt;pop=Math.max(0,pop-dt);
   chime.visible=state.seals[0];moss.visible=state.seals[1];
-  chime.position.set(pos.x+cos(time*1.6)*.91,pos.y+1.57+sin(time*3)*.14,pos.z+.83*sin(time*1.6));
-  chime.rotation.z=Math.sin(time*(ready?15:3))*(ready?.75:.22);
-  moss.position.set(pos.x-cos(time*1.6)*.91,pos.y+1.57-sin(time*3)*.14,pos.z-.83*sin(time*1.6));
-  moss.rotation.y=time*2;
-  for(let halo of [mossRing,echoRing])halo.scale.setScalar(ready?.52+.1*sin(time*8):.28);
+  const yaw=api.yaw();
+  if(chime.visible){
+   placeRelic(chime,pos,yaw,-1,time);
+   chime.rotation.set(0,yaw,sin(time*(ready?15:3))*(ready?.75:.22));
+   clapper.position.x=.092*sin(time*(ready?15:3)+.75);
+   echoRing.scale.setScalar(ready?.52+.1*sin(time*8):.31+.028*sin(time*3));
+   echoRing.position.y=-.065+.06*cos(time*3)
+  }
+  if(moss.visible){
+   placeRelic(moss,pos,yaw,1,time);
+   leaves.rotation.y=-time*1.2;
+   ember.rotation.y=time*2.2;
+   ember.position.y=.12+.044*sin(time*3);
+   mossRing.scale.setScalar(ready?.52+.1*sin(time*8):.31+.025*cos(time*3));
+   mossRing.rotation.x=-PI/2+.24*sin(time*2.1)
+  }
   if(burst>0){
    burst=Math.max(0,burst-dt);
    strike.scale.setScalar(.28+(1-burst/.56)*1.48);

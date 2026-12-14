@@ -1,4 +1,4 @@
-const {p,body,legs}=hero(),pos=p.position,shadow=shade(scene,0,0,.51),key='vindo.level1.v1',touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+const {p,animateHero}=hero(),pos=p.position,shadow=shade(scene,0,0,.51),key='vindo.level1.v1',touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 let state;try{state=JSON.parse(localStorage.getItem(key))}catch{}
 // Keep the original key so previous adventures can continue on the larger map.
 if(!state||!Array.isArray(state.lit))state={};
@@ -27,13 +27,34 @@ function tone(f,d=.15,delay=0){
 function spark(x,z,c,y=1){for(let i=0;i<12;i++){let b=ball(scene,c,x,y,z,.105,.15,.105,0);bits.push({b,x:Math.random()*7-3.5,z:Math.random()*7-3.5,v:Math.random()*5+1,life:.67})}}
 function drop(x,z,n=1){let b=ball(scene,gold,x,.6,z,.235,.355,.235,0);loot.push({b,n})}
 // The two relics follow the player and are restored from the existing markers.
-const sunSeed=group(p,0,2.38,0),windPearl=group(p,0,.81,-.51);
+const sunSeed=group(),windPearl=group(),rays=group(sunSeed);
 const seedGlow=new T.MeshBasicMaterial({color:0xffda49,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending});
-ball(sunSeed,luminous(0xffcb32),0,0,0,.094,.146,.094);
-ball(sunSeed,seedGlow,0,0,0,.28,.31,.28);
-for(let i=0;i<6;i++)ball(sunSeed,luminous(gold),.34*cos(i*PI/3),0,.34*sin(i*PI/3),.033,.059,.033,0);
-ball(windPearl,luminous(0x22edff),0,0,0,.115);
-const breeze=ring(windPearl,0,0,0,.93,luminous(0xbcffff));breeze.scale.set(.23,.18,.18);
+ball(sunSeed,luminous(0xffcb32),0,0,0,.139,.161,.139);
+ball(sunSeed,seedGlow,0,0,0,.32,.32,.32);
+for(let i=0;i<8;i++){
+ const a=i*PI/4;
+ ball(rays,i%2?0xffab2e:0xffec80,.242*cos(a),.242*sin(a),0,.05,.083,.05,0).rotation.z=a-PI/2
+}
+batch(rays);
+ball(windPearl,luminous(0x22edff),0,0,0,.135);
+const breeze=ring(windPearl,0,0,0,.93,luminous(0xbcffff));breeze.scale.set(.29,.18,.18);
+const eddy=ring(windPearl,0,0,0,.93,luminous(0x71d9ff));eddy.scale.set(.245,.24,.14);
+function moveRelics(){
+ if(sunSeed.visible){
+  placeRelic(sunSeed,pos,yaw,-1,t);
+  sunSeed.rotation.set(.13*sin(3*t),yaw,.08*sin(t*2));
+  rays.rotation.z=t*1.6;
+  rays.scale.setScalar(1+.09*sin(t*4)+(pos.y>0?.23:0));
+  seedGlow.opacity=.38+.12*sin(t*4)+(pos.y>0?.2:0)
+ }
+ if(windPearl.visible){
+  placeRelic(windPearl,pos,yaw,1,t);
+  windPearl.rotation.y=yaw;
+  breeze.rotation.set(.44*cos(t*2.7),.52*sin(t*2.7),t*2.7);
+  eddy.rotation.set(1.09,.45*cos(t*2.7),-t*1.6);
+  windPearl.scale.setScalar(1+attack*.66)
+ }
+}
 // A tiny companion with a sprite halo avoids a moving light on mobile GPUs.
 function makeTideLantern(){
  const lantern=group(scene),frame=group(lantern);
@@ -62,8 +83,8 @@ let lanternFlare=0;
 function followLantern(dt){
  if(!lantern.visible)return;
  lanternFlare=Math.max(0,lanternFlare-dt);
- const flash=lanternFlare/1.5,side=1.04+.095*sin(t*1.7),back=.29+.13*cos(t*1.9);
- lantern.position.set(pos.x+side*cos(yaw)+back*sin(yaw),pos.y+1.53+.15*sin(t*3.1)+flash*.94,pos.z-side*sin(yaw)+back*cos(yaw));
+ const flash=lanternFlare/1.5,side=.98+.095*sin(t*1.7),back=.12+.08*cos(t*1.9);
+ lantern.position.set(pos.x+side*cos(yaw)+back*sin(yaw),pos.y+(windPearl.visible?2.63:1.62)+.12*sin(t*3.1)+flash*.74,pos.z-side*sin(yaw)+back*cos(yaw));
  lantern.rotation.set(.11*sin(t*1.8),yaw+.5*sin(t*1.47)+flash*PI*2,.15*cos(t*2.7));
  lantern.scale.setScalar(1+flash*.59);halo.scale.setScalar(1.13+.16*sin(t*4.3)+flash*.95);
  halo.material.opacity=.77+.13*sin(t*3.1)+flash*.1
@@ -228,17 +249,15 @@ function update(dt){
  storm.update(dt);
  shellQuest.update(dt);
  if(!play)return;
- sunSeed.position.x=held?.76:0;sunSeed.rotation.y=t*1.9;sunSeed.position.y=2.43+.06*sin(t*4);
- seedGlow.opacity=.37+.12*sin(t*4);breeze.rotation.z=t*2.7;
  explore(dt);
  attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
  wave.visible=attack>.18;wave.scale.setScalar(.3+(.52-attack)*(pulseRadius()-.3)/.34);wave.material.opacity=(attack-.18)*2.8;
  let [dx,dz]=steer(),speed=dt*(held?4.8:6.7);walking=hypot(dx,dz)>.08;
  if(walking){p.rotation.y=Math.atan2(dx,dz);if(valid(pos.x+dx*speed,pos.z))pos.x+=dx*speed;if(valid(pos.x,pos.z+dz*speed))pos.z+=dz*speed}
  vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
- followLantern(dt);
- shadow.position.set(pos.x,.032,pos.z);body.position.y=Math.abs(sin(t*11))*(walking?.078:.009);body.rotation.z=attack>.31?.2:0;
- legs.forEach((l,i)=>l.rotation.x=(i?1:-1)*(pos.y?.53:walking?sin(t*12)*.76:0));p.visible=inv<=0||sin(t*28)>-.4;
+ moveRelics();followLantern(dt);
+ shadow.position.set(pos.x,.032,pos.z);animateHero(t,walking,pos.y>0,false,attack);
+ p.visible=inv<=0||sin(t*28)>-.4;
  if(held)held.o.position.set(pos.x,pos.y+2.35,pos.z)
  zone=islands.findIndex(([a,b,r])=>dist(a,b)<r);
  for(let m of foes)if(m.h){
@@ -318,7 +337,7 @@ if(state.lit[2]){let a=things[0];a.x=3;a.o.position.set(3,.09,0);a.lock=true}
 refresh();
 const storm=createStorm();
 const shellQuest=createShellQuest();
-followLantern(0);
+moveRelics();followLantern(0);
 const flyGulls=createGulls(),sailBoats=createBoats();
 let filmLast=0;function frame(ms){
  if(!play&&started&&filmTime<0&&ms-last<100){requestAnimationFrame(frame);return}

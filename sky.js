@@ -198,8 +198,13 @@ function createSky(api){
  const spool=group(),prism=group();
  cyl(spool,0x40beba,0,0,0,.13,.13,.36);
  for(let s of [-1,1])cyl(spool,amber,0,s*.19,0,.2,.2,.068);
+ for(let i=0;i<4;i++)cyl(spool,i%2?ivory:mint,0,-.116+i*.078,0,.147,.147,.04,10);
  batch(spool);
- ball(prism,shine(mint),0,0,0,.197,.31,.197,0);rim(prism,0,0,0,.24,amber);
+ const facet=ball(prism,shine(mint),0,0,0,.197,.31,.197,0);
+ const corona=rim(prism,0,0,0,.26,amber);
+ const filaments=group(prism);
+ for(let i=0;i<4;i++)ball(filaments,i%2?rose:ivory,.29*cos(i*PI/2),0,.29*sin(i*PI/2),.045,.082,.045,0);
+ batch(filaments);
  let flight=null,time=0;
  function initialise(){
   state.windEcho=state.windEcho===true;
@@ -315,10 +320,19 @@ function createSky(api){
    if(f>=1){pos.copy(flight.end);flight=null;tone(784,.36)}
   }
   const phi=time*1.85;
-  spool.position.set(pos.x+cos(phi)*.93,pos.y+1.57+.16*sin(phi*2),pos.z+sin(phi)*.93);
-  spool.rotation.z=phi;
-  prism.position.set(pos.x-cos(phi)*.93,pos.y+1.57-.16*sin(phi*2),pos.z-sin(phi)*.93);
-  prism.rotation.y=phi;
+  const yaw=api.yaw();
+  if(spool.visible){
+   placeRelic(spool,pos,yaw,-1,time);
+   spool.rotation.set(.34*sin(phi),yaw+phi,.45*cos(phi));
+   spool.scale.setScalar(1+.075*sin(time*3.5)+(flight?.18:0))
+  }
+  if(prism.visible){
+   placeRelic(prism,pos,yaw,1,time);
+   facet.rotation.y=phi;
+   corona.rotation.x=-PI/2+.34*sin(phi);
+   filaments.rotation.set(.27*sin(phi),-phi,0);
+   filaments.scale.setScalar(1+.081*cos(time*3.5))
+  }
   for(let g of locks)g.rotation.y=phi;
   for(const {gem} of jewels){gem.rotation.y=phi;gem.position.y=1.18+.1*sin(phi)}
   sunGem.rotation.y=phi;

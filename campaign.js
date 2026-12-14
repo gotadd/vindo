@@ -1,7 +1,7 @@
 // One renderer and one running chapter per page. Only the chosen game logic is loaded.
 const campaign=(()=>{
  const chapters=[
-  {name:'Vindö',title:'Fyrens hemlighet',scripts:['gulls.js','boats.js','storm.js','shell.js','game2.js']},
+  {name:'Vindö',title:'Fyrens hemlighet',scripts:['archipelago.js','gulls.js','boats.js','storm.js','shell.js','game2.js']},
   {name:'Dimskogen',title:'Skogens sigill',scripts:['roots.js','forest.js'],build:api=>createForest(api)},
   {name:'Himmelstopparna',title:'Solspindelns väv',scripts:['spider.js','weave.js','sky.js'],build:api=>createSky(api)}
  ];
@@ -44,13 +44,15 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=9';document.body.appendChild(script)
+   script.src=src+'?v=10';document.body.appendChild(script)
   })
  }
  async function start(){
   menu();
   try{
-   await Promise.all(chapter.scripts.slice(0,-1).map(load));
+   const dependencies=chapter.scripts.slice(0,-1);
+   if(active===1)await load(dependencies.shift());
+   await Promise.all(dependencies.map(load));
    await load(chapter.scripts[chapter.scripts.length-1]);
    if(chapter.build)run(chapter,active);
    if($('start').disabled)throw Error('Kunde inte starta '+chapter.name)
@@ -62,7 +64,7 @@ const campaign=(()=>{
  }
  function run(chapter,n){
   scene.clear();scene.fog=null;
-  const {p,body,legs}=hero(),pos=p.position,shadow=shade(scene,0,0,.53),state=read(n);
+  const {p,animateHero}=hero(),pos=p.position,shadow=shade(scene,0,0,.53),state=read(n);
   if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
   state.won=state.won===true;
   let play=false,started=false,hp=5,inv=0,vy=0,yaw=0,pitch=.38,clock=0,attack=0,last=0;
@@ -85,7 +87,7 @@ const campaign=(()=>{
    if(!play||dead||state.won)return;
    state.won=true;save();[330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));pause(true)
   }
-  let level;level=chapter.build({p,pos,state,save,hurt,win,tone,quality:()=>quality,grounded});
+  let level;level=chapter.build({p,pos,state,save,hurt,win,tone,quality:()=>quality,yaw:()=>yaw,grounded});
   const wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));
   wave.rotation.x=-PI/2;wave.visible=false;scene.add(wave);
   const keys={},pad=$('stick'),canvas=$('view');
@@ -172,8 +174,7 @@ const campaign=(()=>{
    }
    if(level.flying)vy=0;else{vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0}
    shadow.position.set(pos.x,.03,pos.z);p.visible=inv<=0||sin(clock*28)>-.4;
-   body.position.y=Math.abs(sin(clock*11))*(len>.08?.078:.009);body.rotation.z=attack>.31?.2:0;
-   legs.forEach((l,i)=>l.rotation.x=(i?1:-1)*(pos.y?.53:len>.08?sin(clock*12)*.76:0));
+   animateHero(clock,len>.08,pos.y>0,!!level.flying,attack);
    level.update(dt);
    if(dead)retry();
    shadow.visible=!level.flying;if(level.flying)vy=0;
@@ -200,7 +201,7 @@ const campaign=(()=>{
     const x=camera.position.x-treePos.x,z=camera.position.z-treePos.z,u=camera.position.x-pos.x,v=camera.position.z-pos.z,k=(x*u+z*v)/Math.max(.01,u*u+v*v);
     o.visible=film>=0?hypot(x,z)>6:(k>1||k<-.32||hypot(x-k*u,z-k*v)>2.35)
    }
-   time.value=ms/1000;renderer.render(scene,camera);requestAnimationFrame(frame)
+   renderer.render(scene,camera);requestAnimationFrame(frame)
   }
   window.onresize=resize;window.onblur=()=>{if(play)pause()};
   window.onkeydown=e=>{
