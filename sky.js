@@ -213,6 +213,8 @@ function createSky(api){
  }
  initialise();
  const spider=createSpider(api);
+ const shardMaterial=shine(amber);
+ const shard=(x,z)=>drops.push(ball(scene,shardMaterial,x,.63,z,.19,.28,.19,0));
  const weave=createWeave(api,{wire,rim,shine,spill});
  function refresh(){
   bridge.visible=state.seals.every(Boolean);
@@ -239,6 +241,7 @@ function createSky(api){
   initialise();flight=null;
   for(let o of drops)scene.remove(o);
   drops.length=0;
+  for(const [x,z,n] of readLoot(state))if(n===1)shard(x,z);
   enemies.forEach((e,i)=>{
    e.life=state.defeated.includes(i)?0:e.kind?2:3;e.stun=0;
    e.o.position.set(e.x,.8,e.z);e.o.visible=e.mark.visible=e.life>0
@@ -285,7 +288,7 @@ function createSky(api){
   return bridge.visible&&spider.act()
  }
  function spill(x,z,n){
-  for(let i=0;i<n;i++)drops.push(ball(scene,shine(amber),x+.38*cos(i*2.4),.63,z+.38*sin(i*2.4),.19,.28,.19,0))
+  for(let i=0;i<n;i++)shard(x+.38*cos(i*2.4),z+.38*sin(i*2.4))
  }
  function pulse(){
   if(flight)return false;
@@ -354,11 +357,12 @@ function createSky(api){
   for(let i=drops.length-1;i>=0;i--){
    const o=drops[i],v=o.position,d=distance(v.x,v.z);o.rotation.y=time*3;v.y=.71+.15*sin(phi+i);
    if(d<4.1){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
-   if(d<.89){scene.remove(o);drops.splice(i,1);state.coins++;tone(980,.17);save()}
+   if(d<.89){scene.remove(o);drops.splice(i,1);api.collect()}
   }
   if(bridge.visible&&!state.won)spider.update(dt)
  }
  reset();
- return {spawn:[0,0],shots,valid,update,act,pulse,reset,get flying(){return !!flight},
+ const pendingLoot=()=>drops.map(({position:v})=>[v.x,v.z,1]);
+ return {spawn:[0,0],pendingLoot,shots,valid,update,act,pulse,reset,get flying(){return !!flight},
   hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
 }

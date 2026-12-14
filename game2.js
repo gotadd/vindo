@@ -11,6 +11,8 @@ state.shellAwake=!state.tideHeart&&state.shellAwake===true;
 function maxHP(){return 5}
 const partial=state.puzzles||{};
 function save(){
+ state.pendingLoot=loot.map(({b,n})=>[b.position.x,b.position.z,n]);
+ state.defeated=foes.flatMap((m,i)=>m.h?[]:[i]);
  state.puzzles={
   birds:cages.map(({c})=>!c.visible),
   turns:dials.map(d=>d.turn),
@@ -184,14 +186,18 @@ for(let [x,z] of islands.slice(4)){prop(x-3.5,z+2,true);prop(x+3.7,z+2.6);prop(x
 }
 
 // Keep hidden enemies available so a retry needs neither a reload nor new assets.
-for(let m of foes)if(state.lit[m.king?6:1]){m.h=0;m.o.visible=m.s.visible=false}
+if(!Array.isArray(state.defeated))state.defeated=[];
+for(const [i,m] of foes.entries())if(state.lit[m.king?6:1]||state.defeated.includes(i)){
+ m.h=0;m.o.visible=m.s.visible=false
+}
+for(const [x,z,n] of readLoot(state))drop(x,z,n);
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
 function pulse(){
  if(!play||attack>0)return;attack=.52;rescue();storm.pulse();shellQuest.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
  for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<pulseRadius()-.15){
  a.o.visible=false;spark(a.x,a.z,0xff854e);drop(a.x,a.z,2);state.opened.push(a.id);tone(610);save()}
  for(let m of foes){let {x,z}=m.o.position;if(m.h&&dist(x,z)<pulseRadius()){m.h--;m.cool=.48;spark(x,z,0xb799ff);tone(480);
- if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else if(foes.every(f=>f.king||!f.h))light(1)}}}
+ if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else checkpoint(1,foes.every(f=>f.king||!f.h))}}}
 }
 function valid(x,z){
  return (islands.some(([a,b,r])=>hypot(a-x,b-z)<r-.23)||Math.abs(z-24*Math.round(z/24))<1.29&&Math.abs(z)<26&&Math.abs(x)<23||Math.abs(x-23*Math.round(x/23))<1.29&&Math.abs(x)<25&&Math.abs(z)<24)&&!solid.some(([a,b,r])=>hypot(a-x,b-z)<r)

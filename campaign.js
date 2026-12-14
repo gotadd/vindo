@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=10';document.body.appendChild(script)
+   script.src=src+'?v=11';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -71,7 +71,19 @@ const campaign=(()=>{
   let muted=false,audio,quality=1,film=-1,shot=-1,dead=false;
   try{quality=Number(localStorage.getItem('vindo.quality')??1)}catch{}
   if(![0,1,2].includes(quality))quality=1;
-  const save=()=>{try{localStorage.setItem(key(n),JSON.stringify(state))}catch{}};
+  let level,healTime=0;
+  function save(){
+   if(level)state.pendingLoot=level.pendingLoot();
+   try{localStorage.setItem(key(n),JSON.stringify(state))}catch{}
+  }
+  // The world removes this shard first, so coins and remaining loot commit together.
+  function collect(){
+   state.coins++;
+   if(!dead&&hp<5&&state.coins%5===0){
+    hp++;healTime=.82;tone(659,.36);tone(988,.44,.115)
+   }else tone(n===2?895:980,.18);
+   save()
+  }
   function tone(f,d=.15,delay=0){
    if(muted||!audio)return;
    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;
@@ -87,7 +99,7 @@ const campaign=(()=>{
    if(!play||dead||state.won)return;
    state.won=true;save();[330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));pause(true)
   }
-  let level;level=chapter.build({p,pos,state,save,hurt,win,tone,quality:()=>quality,yaw:()=>yaw,grounded});
+  level=chapter.build({p,pos,state,save,collect,hurt,win,tone,quality:()=>quality,yaw:()=>yaw,grounded});
   const wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));
   wave.rotation.x=-PI/2;wave.visible=false;scene.add(wave);
   const keys={},pad=$('stick'),canvas=$('view');
@@ -101,7 +113,7 @@ const campaign=(()=>{
   function retry(){
    for(let k of Object.keys(state))delete state[k];
    Object.assign(state,{won:false,coins:0,seen:true});
-   dead=false;level.reset();spawn();inv=1.65;save();tone(145,.4);tone(220,.45,.2)
+   dead=false;healTime=0;level.reset();spawn();inv=1.65;save();tone(145,.4);tone(220,.45,.2)
   }
   function jump(){if(play&&grounded()){vy=6.9;tone(310)}}
   function act(){if(play&&!level.flying)level.act()}
@@ -161,6 +173,7 @@ const campaign=(()=>{
   }
   function update(dt){
    if(!play)return;
+   healTime=Math.max(0,healTime-dt);
    clock+=dt;attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
    wave.visible=attack>.18;wave.scale.setScalar(.3+Math.min(1,(.52-attack)/.34)*(pulseReach-.3));wave.material.opacity=(attack-.18)*2.8;
    let x=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+sx;
@@ -180,6 +193,7 @@ const campaign=(()=>{
    shadow.visible=!level.flying;if(level.flying)vy=0;
    $('windEcho').toggleAttribute('hidden',!(n===3&&state.windEcho));
    $('rootLantern').toggleAttribute('hidden',!(n===2&&state.rootLantern));
+   $('hp').classList.toggle('heal',healTime>0);
    $('marks').textContent=level.hud();$('bag').textContent='◆ '+state.coins;$('hp').textContent='♥'.repeat(hp)+'♡'.repeat(5-hp)
   }
   const treePos=new T.Vector3();

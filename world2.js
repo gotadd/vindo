@@ -76,3 +76,17 @@ function hero(){
  }
  return {p,body,legs,animateHero}
 }
+
+// Validate saved drops before creating any meshes, including for older saves.
+function readLoot(state){
+ const drops=[];
+ if(Array.isArray(state.pendingLoot))for(const row of state.pendingLoot){
+  if(!Array.isArray(row)||row.length!==3)continue;
+  const [x,z,n]=row;
+  if(Number.isFinite(x)&&Math.abs(x)<=100&&Number.isFinite(z)&&Math.abs(z)<=100&&
+     (n===1||n===2||n===5))drops.push([x,z,n]);
+  if(drops.length===100)break;
+ }
+ state.pendingLoot=drops;
+ return drops;
+}

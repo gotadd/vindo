@@ -231,6 +231,7 @@ function createForest(api){
   moths.forEach(({m})=>m.visible=false);
   for(const item of loot)scene.remove(item);
   loot.length=0;
+  for(const [x,z,n] of readLoot(state))if(n===1)drop(x,z);
   foes.forEach(({x,z,wisp,shadow},i)=>{
    const f=foes[i];f.life=state.defeated.includes(i)?0:2;f.stun=0;
    wisp.position.set(x,1,z);shadow.position.set(x,.03,z);wisp.visible=shadow.visible=f.life>0
@@ -286,8 +287,7 @@ function createForest(api){
     f.stun=state.rootLantern?1:.51;tone(350,.23);
     if(--f.life===0){
      f.wisp.visible=f.shadow.visible=false;
-     state.defeated.push(i);save();
-     drop(v.x,v.z,3)
+     state.defeated.push(i);drop(v.x,v.z,3);save()
     }
    }
   });
@@ -355,7 +355,7 @@ function createForest(api){
    const item=loot[i],v=item.position,d=distance(v.x,v.z);
    item.rotation.y=time*3;
    if(d<(state.rootLantern?9:4.2)){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
-   if(d<.87){state.coins++;tone(895,.2);scene.remove(item);loot.splice(i,1);save()}
+   if(d<.87){scene.remove(item);loot.splice(i,1);api.collect()}
   }
   if(state.won)return;
   if(!boss&&bridge.visible&&distance(0,0)<5.2){
@@ -387,5 +387,6 @@ function createForest(api){
   }
  }
  reset();
- return {spawn:[0,14],shots,valid,update,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
+ const pendingLoot=()=>loot.map(({position:v})=>[v.x,v.z,1]);
+ return {spawn:[0,14],pendingLoot,shots,valid,update,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
 }
