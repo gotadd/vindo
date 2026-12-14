@@ -8,6 +8,7 @@ if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=0;
 if(!Array.isArray(state.opened))state.opened=[];
 state.tideHeart=state.tideHeart===true;
 state.starFound=state.starFound===true;
+state.foamShell=state.foamShell===true;
 if(!state.starFound||![0,1,2,3].includes(state.starCharges))state.starCharges=0;
 state.shellAwake=!state.tideHeart&&state.shellAwake===true;
 function maxHP(){return 5}
@@ -194,6 +195,113 @@ for(const [i,m] of foes.entries())if(state.lit[m.king?6:1]||state.defeated.inclu
 }
 for(const [x,z,n] of readLoot(state))drop(x,z,n);
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
+// Bubbelbus is a friendly encounter, outside the saved enemy index.
+const foam=createFoam();
+function createFoam(){
+ const crab=group(scene,.9,0,1.4),body=group(crab),claws=[],coral=0xff627c;
+ crab.name='Bubbelbus';
+ const shadeCrab=shade(scene,.9,1.4,.61);
+ ball(body,coral,0,.33,0,.57,.32,.41);
+ ball(body,0xffccb3,0,.25,.19,.44,.19,.26);
+ for(const side of [-1,1]){
+  for(let i=0;i<3;i++)ball(body,coral,side*.47,.15,.25*(i-1),.29,.085,.1).rotation.z=-side*.43;
+  ball(body,cream,side*.21,.55,.25,.155,.19,.13);
+  ball(body,ink,side*.21,.56,.36,.076,.111,.066);
+  ball(body,cream,side*.19,.61,.41,.026);
+  const claw=group(crab,side*.59,.47,.12);
+  ball(claw,coral,0,.1,0,.19,.2,.17);
+  for(const s of [-1,1])ball(claw,0xff8693,s*.115,.24,0,.084,.162,.126).rotation.z=s*.28;
+  batch(claw);claws.push(claw)
+ }
+ batch(body);
+ // A translucent film is brightest at grazing angles, so the shell stays legible.
+ const film=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{clock:{value:0}},
+  vertexShader:`varying vec3 N,V;
+   void main(){vec4 v=modelViewMatrix*vec4(position,1.);V=-v.xyz;
+   N=normalMatrix*normal;gl_Position=projectionMatrix*v;}`,
+  fragmentShader:`varying vec3 N,V;uniform float clock;
+   void main(){vec3 n=normalize(N);float edge=pow(1.-clamp(dot(n,normalize(V)),0.,1.),1.4);
+   vec3 tint=.71+.29*cos(vec3(0.,2.1,4.2)+n.y*6.+n.x*2.+clock);
+   gl_FragColor=vec4(tint,.12+.85*edge);}`
+ });
+ const globe=new T.SphereGeometry(1,28,18),glint=new T.MeshBasicMaterial({color:0xffffff});
+ function bubble(parent,y,r){
+  const g=group(parent,0,y,0);g.scale.setScalar(r);
+  mesh(g,globe,film,0,0,0,1,1,1);
+  ball(g,glint,-.44,.63,.64,.18,.079,.049).rotation.z=.54;
+  ball(g,glint,-.63,.43,.65,.065);
+  return g
+ }
+ const orb=bubble(crab,1.55,.86),trap=bubble(scene,0,1.36),shell=group(orb);
+ for(let i=-3;i<=3;i++){
+  const a=i*.34;
+  ball(shell,i%2?0x227dec:0x50caff,.29*sin(a),.29*cos(a)-.24,0,.13,.36,.145).rotation.z=-a
+ }
+ ball(shell,cream,0,-.25,.13,.116);batch(shell);
+ const button=$('foam'),note=$('foamNote'),help=$('foamHelp');
+ note.textContent=help.textContent='Skumsnäckan · R eller ◎';
+ for(const panel of [help,note]){
+  const title=document.createElement('strong');title.textContent=panel.textContent;
+  panel.replaceChildren(title,document.createElement('br'),'Lyft närmaste puff inom 8 m i en bubbla i 3 s. Laddas om på 6 s.')
+ }
+ let target=null,lift=0,cool=0,notice=0;
+ function release(){
+  if(target)target.o.position.y=0;
+  trap.visible=false;target=null;lift=0
+ }
+ function paint(){
+  button.hidden=help.hidden=!state.foamShell;
+  note.hidden=!notice||!$('magicNote').hidden;
+  button.disabled=cool>0;
+  const text=cool?Math.ceil(cool)+' s':'◎';
+  if(button.textContent!==text)button.textContent=text
+ }
+ function reset(){
+  release();cool=notice=0;crab.visible=shadeCrab.visible=!state.foamShell;paint()
+ }
+ function pop(){
+  const v=crab.position;
+  if(state.foamShell||dist(v.x,v.z)>pulseRadius())return;
+  state.foamShell=true;crab.visible=shadeCrab.visible=false;notice=7;
+  spark(v.x,v.z,0x68eaff,v.y+1.55);tone(735,.22);tone(1100,.29,.12);paint();save()
+ }
+ function cast(){
+  if(!play||!state.foamShell||cool>0)return;
+  let reach=8;
+  for(const m of foes)if(m.h&&!m.king){
+   const v=m.o.position,d=dist(v.x,v.z);
+   if(d<=reach){reach=d;target=m}
+  }
+  if(!target)return;
+  lift=3;cool=6;trap.visible=true;tone(550,.42);tone(825,.28,.15);update(0)
+ }
+ function update(dt){
+  film.uniforms.clock.value=t*2;
+  if(crab.visible){
+   const a=sin(t*1.6);
+   crab.position.set(.9+.42*a,.24*Math.abs(sin(t*4.8)),1.4+.22*a*a);
+   shadeCrab.position.set(crab.position.x,.024,crab.position.z);
+   shell.rotation.y=t*2;orb.position.y=1.55+.08*sin(t*4);
+   claws.forEach((c,i)=>c.rotation.z=(i?1:-1)*(.37+.25*sin(t*5+i)))
+  }
+  if(target){
+   lift-=dt;
+   if(!target.h||lift<1e-8)release();
+   else{
+    const v=target.o.position;
+    v.y=Math.min(1,lift*4,(3-lift)*4)*(1.55+.14*sin(t*5));
+    trap.position.set(v.x,v.y+.8,v.z);target.o.scale.y=1
+   }
+  }
+  cool=cool-dt<1e-8?0:cool-dt;
+  if($('magicNote').hidden)notice=Math.max(0,notice-dt);
+  paint()
+ }
+ button.onpointerdown=e=>{if(e.button===0)cast()};
+ button.onclick=e=>{if(e.detail===0)cast()};
+ reset();return {reset,pop,cast,update,get target(){return target}}
+}
 const strandStar=createStrandStar();
 function createStrandStar(){
  const o=group(scene,23,.57,-29.6),body=group(o),arms=[],shine=luminous(0x66fff1);
@@ -273,7 +381,7 @@ function pulse(){
  waveRadius=pulseRadius()+(powered?2.4:0);
  wave.material.color.setHex(powered?0x12ffca:0x93ffff);
  if(powered){state.starCharges--;tone(744,.29);spark(pos.x,pos.z,teal,pos.y+.53)}
- strandStar.hit();magic.update(0);
+ strandStar.hit();magic.update(0);foam.pop();
  hitTargets(waveRadius,false);
  if(powered)save()
 }
@@ -312,6 +420,7 @@ function winLevel(){
 function retryLevel(){
  storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=maxHP();inv=1.65;
  pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
+ state.foamShell=false;foam.reset();
  state.starFound=false;state.starCharges=0;strandStar.reset();magic.update(0);
  state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
  for(let a of things){a.x=a.homeX;a.z=a.homeZ;a.o.position.set(a.x,0,a.z);a.lock=false;a.o.visible=true}
@@ -340,7 +449,7 @@ function steer(){
 function update(dt){
  storm.update(dt);
  shellQuest.update(dt);
- strandStar.update(dt);magic.update(dt);
+ strandStar.update(dt);magic.update(dt);foam.update(dt);
  if(!play)return;
  explore(dt);
  attack=Math.max(0,attack-dt);inv=Math.max(0,inv-dt);
@@ -353,7 +462,7 @@ function update(dt){
  p.visible=inv<=0||sin(t*28)>-.4;
  if(held)held.o.position.set(pos.x,pos.y+2.35,pos.z)
  zone=islands.findIndex(([a,b,r])=>dist(a,b)<r);
- for(let m of foes)if(m.h){
+ for(let m of foes)if(m.h&&foam.target!==m){
  let q=m.o.position,d=dist(q.x,q.z),chase=zone==(m.king?7:2)&&d<9;m.cool-=dt;
  let a=Math.atan2((chase?pos.x:m.x+sin(t)) -q.x,(chase?pos.z:m.z+cos(t))-q.z);
  m.o.rotation.y=a;let s=dt*(m.cool>.23?-4:chase?1.84:1);
@@ -379,7 +488,7 @@ $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';ton
 $('act').onpointerdown=e=>{if(play&&e.button===0)action()?.fn()};
 $('act').onclick=e=>{if(play&&e.detail===0)action()?.fn()};
 $('pulse').onpointerdown=pulse;$('jump').onpointerdown=jump;
-window.onkeydown=e=>{if(!play)return;keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyE')action()?.fn();if(e.code=='Space'){e.preventDefault();jump()}if(e.code=='KeyF')pulse();if(e.code=='Escape')menu()};
+window.onkeydown=e=>{if(!play)return;keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyE')action()?.fn();if(e.code=='Space'){e.preventDefault();jump()}if(e.code=='KeyF')pulse();if(e.code=='KeyR')foam.cast();if(e.code=='Escape')menu()};
 window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>{if(play)menu()};
 let canvas=$('view');canvas.onpointerdown=e=>{if(play&&!drag){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}}};
 canvas.onpointermove=e=>{if(drag?.id!==e.pointerId)return;let x=e.clientX-drag.x,y=e.clientY-drag.y;drag.m+=Math.abs(x)+Math.abs(y);yaw-=x*.007;pitch=Math.max(.08,Math.min(1.15,pitch+y*.005));drag.x=e.clientX;drag.y=e.clientY};
