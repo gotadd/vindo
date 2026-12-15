@@ -185,6 +185,7 @@ function createForest(api){
   collar.scale.setScalar(1);frog.scale.setScalar(1);frog.position.y=.61
  }
  function cast(){
+  owl.spore();
   for(const f of foes)if(f!==jumper&&f.life&&distance(f.wisp.position.x,f.wisp.position.z)<=7)f.asleep=4
  }
  function scatterSpores(){
@@ -427,10 +428,102 @@ function createForest(api){
   }
   return {reset,pulse,secondary,block,update}
  }
+ // The owl is optional and never changes the saved wisp indices.
+ const owl=createOwl();
+ function createOwl(){
+  const x=-4.5,z=15,o=group(scene,x,0,z),body=group(o,0,1.1),mask=group(body);
+  o.name='Skuggugglan';shade(o,0,0,.72);
+  ball(mask,0x443361,0,0,0,.61,.77,.56);
+  ball(mask,0x9671ba,0,.28,.16,.71,.56,.52);
+  ball(mask,cream,0,.25,.37,.59,.42,.33);
+  cyl(mask,amber,0,-.045,.64,.105,.003,.22,6);
+  const wings=[],gems=[];
+  for(const side of [-1,1]){
+   cyl(mask,0x553281,side*.44,.75,.03,.004,.248,.61,5).rotation.z=-side*.49;
+   ball(mask,amber,side*.23,-.64,.18,.17,.092,.225);
+   const wing=group(body,side*.49,.29,.68);
+   for(let i=0;i<5;i++){
+    const feather=ball(wing,[0x342656,0x52397d,0x674690,0x9162bd,0xb998ec][i],
+     side*(.26+i*.145),-.13+i*.067,0,.53-i*.035,.159,.124);
+    feather.rotation.z=side*(i-2)*.13
+   }
+   batch(wing);wings.push(wing);
+   gems.push(ball(body,bright(jade),side*.16,-.37,.49,.078))
+  }
+  batch(mask);
+  const eye=group(body,0,.29,.685);eye.name='Månöga';
+  ball(eye,bright(0xd287ff),0,0,0,.307,.26,.109);
+  ball(eye,night,0,0,.088,.071,.172,.037);
+  ball(eye,bright(cream),-.086,.12,.099,.063);
+  const note=$('echoNote'),help=$('echoHelp');
+  for(const panel of [note,help]){
+   const title=document.createElement('strong');title.textContent='Månfjädern · F eller ◉';
+   title.style.color='#dcb7ff';
+   panel.replaceChildren(title,' – Nå irrbloss på 5 m. Sovande irrbloss försvinner i en puls på 7 m.')
+  }
+  const last=new T.Vector3(),up=new T.Vector3(0,1,0),delta=new T.Vector3();
+  const threads=foes.slice(0,3).map(()=>{
+   const beam=cyl(scene,bright(0xca87ff),0,0,0,.043,.043,1,6);
+   beam.name='Måntråd';return beam
+  });
+  let hits,still,forced,notice,spread,flash;
+  function reset(){
+   state.moonFeather=state.moonFeather===true;
+   hits=still=forced=notice=spread=flash=0;
+   last.copy(pos);o.visible=help.hidden=!state.moonFeather;
+   note.hidden=true;eye.visible=false;
+   gems.forEach(g=>g.visible=true);threads.forEach(m=>m.visible=false);
+   wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*PI)
+  }
+  function spore(){
+   if(o.visible&&distance(x,z)<=7){
+    forced=4;eye.visible=true;spread=1;tone(880,.26)
+   }
+  }
+  function pulse(){
+   if(!o.visible||!eye.visible||distance(x,z)>3.75)return;
+   eye.visible=false;still=forced=0;gems[hits++].visible=false;tone(740,.34);
+   if(hits===2){
+    state.moonFeather=true;o.visible=help.hidden=false;
+    notice=7;note.hidden=!$('magicNote').hidden||!$('foamNote').hidden;
+    drop(x,z,3);save();tone(988,.47,.12);tone(1318,.4,.27)
+   }
+  }
+  function thread(i,v){
+   const beam=threads[i];
+   delta.set(v.x-pos.x,v.y-pos.y-1,v.z-pos.z);
+   beam.position.copy(v).addScaledVector(delta,-.5);
+   beam.scale.y=delta.length();beam.quaternion.setFromUnitVectors(up,delta.normalize());
+   beam.visible=true;flash=.27
+  }
+  function update(dt){
+   if(flash>0&&(flash-=dt)<=0)threads.forEach(m=>m.visible=false);
+   if(state.moonFeather){
+    const busy=!$('magicNote').hidden||!$('foamNote').hidden;
+    if(!busy)notice=Math.max(0,notice-dt);
+    note.hidden=busy||!notice;return
+   }
+   forced=Math.max(0,forced-dt);
+   if(distance(x,z)>3.75||!api.grounded()||pos.distanceToSquared(last)>.000001)still=0;
+   else still+=dt;
+   last.copy(pos);
+   const ready=forced>0||still>=1.2-1e-8;
+   if(ready&&!eye.visible)tone(659,.22);
+   eye.visible=ready;eye.scale.setScalar(1+.12*sin(time*6));
+   spread+=((ready?1:0)-spread)*Math.min(1,dt*13);
+   wings.forEach((w,i)=>{
+    const side=i?1:-1;
+    w.rotation.z=side*(PI*(1-spread)+spread*(.1+.19*sin(time*4)));
+    w.position.z=.83-.61*spread
+   });
+   o.rotation.y=Math.atan2(pos.x-x,pos.z-z);body.position.y=1.09+.084*sin(time*2.7)
+  }
+  return {reset,spore,pulse,thread,update}
+ }
  const roots=createRoots(api,{line,loop,bright,drop});
  function reset(){
   state.rootLantern=state.rootLantern===true;
-  roller.reset();roots.reset();calmFrog();sleep=0;spores.visible=false;
+  owl.reset();roller.reset();roots.reset();calmFrog();sleep=0;spores.visible=false;
   state.coins??=0;state.seals??=[false,false,false];state.mirrors??=[1,2];state.bloom??=0;
   state.defeated??=[];state.won??=false;
   chime.visible=state.seals[0];moss.visible=state.seals[1];burst=0;strike.visible=false;echo=0;beat=flash=-1;pop=0;landed=boss=ready=wave.visible=aura.visible=false;hits=0;real=0;cooldown=radius=0;
@@ -477,7 +570,7 @@ function createForest(api){
   return false
  }
  function pulse(){
-  roller.pulse();
+  roller.pulse();owl.pulse();
   if(roots.pulse())return true;
   if(boss&&ready&&state.seals[1]&&distance(moths[real].m.position.x,-1)<3.15){
    burst=.56;strike.visible=true;strike.position.copy(moths[real].m.position);
@@ -490,9 +583,13 @@ function createForest(api){
   }
   foes.forEach((f,i)=>{
    const v=f.wisp.position;
-   if(f.life&&distance(v.x,v.z)<3.75){
+   const boosted=state.moonFeather&&f!==jumper;
+   const d=distance(v.x,v.z);
+   if(f.life&&(boosted?d<=(f.asleep>0?7:5):d<3.75)){
+    if(boosted)owl.thread(i,v);
     f.stun=state.rootLantern?1:.51;tone(350,.23);
-    if(--f.life===0){
+    f.life=boosted&&f.asleep>0?0:f.life-1;
+    if(!f.life){
      f.wisp.visible=f.shadow.visible=false;
      if(f===jumper)scatterSpores();
      state.defeated.push(i);drop(v.x,v.z,3);save()
@@ -502,7 +599,7 @@ function createForest(api){
   return false
  }
  function update(dt){
-  roller.update(dt);
+  roller.update(dt);owl.update(dt);
   time+=dt;pop=Math.max(0,pop-dt);
   chime.visible=state.seals[0];moss.visible=state.seals[1];
   const yaw=api.yaw();
