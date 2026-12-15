@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=14';document.body.appendChild(script)
+   script.src=src+'?v=15';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -93,6 +93,7 @@ const campaign=(()=>{
   const grounded=()=>!level?.flying&&pos.y<=.001&&vy<=0;
   function hurt(){
    if(!play||inv>0||dead||state.won)return false;
+   if(level?.block?.()){inv=.75;return false}
    inv=1.65;tone(108,.41);dead=--hp<=0;return true
   }
   function win(){
@@ -103,6 +104,11 @@ const campaign=(()=>{
   const wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));
   wave.rotation.x=-PI/2;wave.visible=false;scene.add(wave);
   const magic=createMagic(n,state,pos,()=>play&&!dead&&!level.flying,level.cast,tone);
+  function secondary(){if(play&&!dead&&!level.flying)level.secondary?.()}
+  if(level.secondary){
+   $('foam').onpointerdown=e=>{if(e.button===0)secondary()};
+   $('foam').onclick=e=>{if(e.detail===0)secondary()}
+  }
   const keys={},pad=$('stick'),canvas=$('view');
   let sx=0,sz=0,stick=null,drag=null;
   function center(){stick=null;sx=sz=0;$('knob').style.transform='none'}
@@ -222,7 +228,7 @@ const campaign=(()=>{
   window.onkeydown=e=>{
    if(!play)return;keys[e.code]=true;if(e.repeat)return;
    if(e.code==='KeyE')act();if(e.code==='Space'){e.preventDefault();jump()}
-   if(e.code==='KeyF')pulse();if(e.code==='Escape')pause()
+   if(e.code==='KeyR')secondary();if(e.code==='KeyF')pulse();if(e.code==='Escape')pause()
   };
   window.onkeyup=e=>keys[e.code]=false;
   pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);pad.onpointermove(e)};

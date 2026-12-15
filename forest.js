@@ -305,10 +305,132 @@ function createForest(api){
    loot.push(ball(scene,shardMaterial,x+cos(a)*r,.59,z+sin(a)*r,.18,.27,.18,0))
   }
  }
+ // The roller is separate from the numbered wisps in existing saves.
+ const roller=createRoller();
+ function createRoller(){
+  const o=group(scene,3,0,12),hedgehog=group(o,0,.62),shadow=shade(scene,3,12,.76);
+  o.name='Barkrullaren';
+  ball(hedgehog,0x854633,0,0,0,.66,.6,.71);
+  ball(hedgehog,cream,0,-.045,.39,.55,.44,.49);
+  ball(hedgehog,night,0,-.084,.85,.132,.107,.116);
+  for(const s of [-1,1]){
+   ball(hedgehog,night,s*.215,.056,.816,.06,.085,.057);
+   ball(hedgehog,0xf37f71,s*.32,-.078,.768,.08,.048,.045);
+   ball(hedgehog,0x9e5833,s*.43,.33,.31,.16,.17,.1);
+   for(const z of [-.24,.27])ball(hedgehog,0x5c3028,s*.34,-.49,z,.165,.132,.21)
+  }
+  function leaf(parent,c){
+   const g=group(parent);
+   ball(g,c,0,0,0,.147,.31,.066,0);
+   box(g,cream,0,-.045,.05,.024,.42,.019);
+   batch(g);return g
+  }
+  for(let i=0;i<24;i++){
+   const a=i*2.4,r=Math.sqrt(i/24);
+   const v=new T.Vector3(r*cos(a),Math.abs(r*sin(a))+.07,-Math.sqrt(1-r*r)+.21).normalize();
+   const spike=leaf(hedgehog,[amber,0xff9638,0xffe98a][i%3]);
+   spike.position.copy(v).multiplyScalar(.64);
+   spike.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v)
+  }
+  batch(hedgehog);
+  const nut=group(o,0,1.35),path=group(),cloak=group();
+  nut.name='Glödnöt';cloak.name='Bladmanteln';
+  ball(nut,bright(amber),0,0,0,.26,.34,.26);
+  ball(nut,0x864127,0,.22,0,.31,.14,.31);
+  leaf(nut,0x87ed63).position.set(.13,.41,0);
+  loop(nut,jade,0,-.13,0,.43);
+  for(let i=0;i<8;i++){
+   const mark=leaf(path,amber);mark.rotation.x=PI/2;mark.scale.setScalar(.68)
+  }
+  for(let i=0;i<6;i++)leaf(cloak,i%2?0xa9ff52:amber);
+  const button=$('foam'),note=$('foamNote'),help=$('foamHelp');
+  button.setAttribute('aria-label','Bladmanteln (R)');
+  for(const panel of [note,help]){
+   const title=document.createElement('strong');title.textContent='Bladmanteln · R eller ◎';
+   title.style.color='#bcff8f';
+   panel.replaceChildren(title,document.createElement('br'),'Sex löv skyddar mot en träff i upp till 4 s. Laddas om på 10 s.')
+  }
+  let phase,elapsed,hit,shield,cool,notice;
+  const start=new T.Vector3(),end=new T.Vector3();
+  function paint(){
+   button.hidden=help.hidden=!state.leafMantle;
+   note.hidden=!notice||!$('magicNote').hidden;
+   button.disabled=cool>0;
+   const label=cool?Math.ceil(cool)+' s':'◎';
+   if(button.textContent!==label)button.textContent=label;
+   cloak.visible=shield>0
+  }
+  function reset(){
+   state.leafMantle=state.leafMantle===true;
+   phase='idle';elapsed=shield=cool=notice=0;
+   path.visible=nut.visible=false;
+   o.visible=shadow.visible=!state.leafMantle;
+   o.position.set(3,0,12);shadow.position.set(3,.03,12);
+   hedgehog.rotation.x=0;paint()
+  }
+  function pulse(){
+   const v=o.position;
+   if(!o.visible||distance(v.x,v.z)>3.75)return;
+   if(phase==='open'){
+    state.leafMantle=true;o.visible=shadow.visible=nut.visible=false;
+    notice=7;paint();save();
+    [587,740,880].forEach((f,i)=>tone(f,.38,.12*i));return
+   }
+   if(phase!=='idle')return;
+   phase='warning';elapsed=0;hit=false;start.copy(v);end.set(pos.x,0,pos.z);
+   o.rotation.y=Math.atan2(end.x-v.x,end.z-v.z);path.visible=true;
+   path.children.forEach((m,i)=>{
+    m.position.lerpVectors(start,end,(i+1)/8);m.position.y=.12;m.rotation.y=o.rotation.y
+   });
+   tone(372,.3)
+  }
+  function secondary(){
+   if(!state.leafMantle||cool>0)return;
+   shield=4;cool=10;cloak.position.copy(pos);paint();tone(690,.4);tone(920,.32,.13)
+  }
+  function block(){
+   if(!shield)return false;
+   shield=0;paint();tone(1175,.34);tone(880,.3,.11);return true
+  }
+  function update(dt){
+   const tick=x=>x-dt<1e-8?0:x-dt;
+   shield=tick(shield);cool=tick(cool);
+   if($('magicNote').hidden)notice=tick(notice);
+   paint();
+   if(shield){
+    cloak.position.copy(pos);
+    cloak.children.forEach((m,i)=>{
+     const a=time*3+i*PI/3;
+     m.position.set(sin(a)*.95,.96+.29*sin(2*a),cos(a)*.95);
+     m.rotation.set(.18,a,.49)
+    })
+   }
+   if(!o.visible)return;
+   const v=o.position;
+   elapsed+=dt;
+   if(phase==='idle'){
+    o.rotation.y=Math.atan2(pos.x-v.x,pos.z-v.z);
+    hedgehog.position.y=.62+.035*sin(time*4)
+   }else if(phase==='warning'){
+    path.position.y=.045*sin(time*14);
+    if(elapsed>=.8-1e-8){phase='roll';elapsed=0;path.visible=false;tone(238,.45)}
+   }else if(phase==='roll'){
+    const u=Math.min(1,elapsed);
+    v.lerpVectors(start,end,u);shadow.position.set(v.x,.03,v.z);
+    hedgehog.rotation.x=u*PI*2;
+    if(!hit&&distance(v.x,v.z)<.88&&pos.y<.55){hit=true;hurt()}
+    if(elapsed>=1-1e-8){phase='open';elapsed=0;nut.visible=true;tone(784,.34)}
+   }else{
+    nut.position.y=1.54+.12*sin(time*6);nut.rotation.y=time*2;
+    if(elapsed>=2.5-1e-8){nut.visible=false;phase='idle';elapsed=0}
+   }
+  }
+  return {reset,pulse,secondary,block,update}
+ }
  const roots=createRoots(api,{line,loop,bright,drop});
  function reset(){
   state.rootLantern=state.rootLantern===true;
-  roots.reset();calmFrog();sleep=0;spores.visible=false;
+  roller.reset();roots.reset();calmFrog();sleep=0;spores.visible=false;
   state.coins??=0;state.seals??=[false,false,false];state.mirrors??=[1,2];state.bloom??=0;
   state.defeated??=[];state.won??=false;
   chime.visible=state.seals[0];moss.visible=state.seals[1];burst=0;strike.visible=false;echo=0;beat=flash=-1;pop=0;landed=boss=ready=wave.visible=aura.visible=false;hits=0;real=0;cooldown=radius=0;
@@ -355,6 +477,7 @@ function createForest(api){
   return false
  }
  function pulse(){
+  roller.pulse();
   if(roots.pulse())return true;
   if(boss&&ready&&state.seals[1]&&distance(moths[real].m.position.x,-1)<3.15){
    burst=.56;strike.visible=true;strike.position.copy(moths[real].m.position);
@@ -379,6 +502,7 @@ function createForest(api){
   return false
  }
  function update(dt){
+  roller.update(dt);
   time+=dt;pop=Math.max(0,pop-dt);
   chime.visible=state.seals[0];moss.visible=state.seals[1];
   const yaw=api.yaw();
@@ -476,5 +600,5 @@ function createForest(api){
  }
  reset();
  const pendingLoot=()=>loot.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,14],pendingLoot,shots,valid,update,cast,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
+ return {spawn:[0,14],secondary:roller.secondary,block:roller.block,pendingLoot,shots,valid,update,cast,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
 }
