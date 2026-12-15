@@ -1,9 +1,9 @@
 // One spell per chapter. The game clock stops on pause, including cooldowns.
 function createMagic(n,state,pos,allowed,cast,tone){
  const [name,effect,color]=[
-  ['Stjärnvirvel','Tre vattenringar träffar puffar och krukor inom 7 m.',0x68faff],
-  ['Drömsporer','Bubblan söver irrbloss inom 7 m i 4 sekunder.',0xafff7e],
-  ['Norrskensblixten','Blixten träffar upp till tre luftvarelser inom 9 m.',0xc6a0ff]
+  ['Stjärnvirvel','Omringad? Tre vattenringar träffar puffar och krukor inom 7 m.',0x68faff],
+  ['Drömsporer','Söv irrbloss inom 7 m. Du har 4 s på dig att smita förbi.',0xafff7e],
+  ['Norrskensblixten','Vänta tills fienderna samlas. Blixten träffar upp till tre luftvarelser inom 9 m.',0xc6a0ff]
  ][n-1];
  const owned=()=>n===1?state.starFound===true:n===2?state.defeated.includes(3):state.cloudJelly===true;
  const button=$('magic'),note=$('magicNote'),help=$('magicHelp');
@@ -11,7 +11,7 @@ function createMagic(n,state,pos,allowed,cast,tone){
   const title=document.createElement('strong');
   title.textContent=name+'  ·  Q eller ✦';
   title.style.color='#'+color.toString(16);
-  panel.append(title,document.createElement('br'),effect+' Laddas om på 8 s.'+(n===1?' F eller ◉ ger även tre extra långa pulser vid fyndet.':''))
+  panel.append(title,document.createElement('br'),effect+' Laddas om på 8 s.'+(n===1?' Vid fyndet får du tre extra långa pulser med F eller ◉.':''))
  }
  button.setAttribute('aria-label',name+' (Q)');
  const glow=group(),rings=[];
@@ -27,7 +27,7 @@ function createMagic(n,state,pos,allowed,cast,tone){
   note.hidden=!notice;
   button.disabled=remaining>0||!allowed();
   const sec=Math.ceil(remaining);
-  if(last!==sec){button.textContent=sec?sec+' s':'✦';last=sec}
+  if(last!==sec){button.classList.toggle('charging',sec>0);button.textContent=sec?sec+' s':'✦';last=sec}
  }
  function update(dt){
   const found=owned();

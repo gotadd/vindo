@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=16';document.body.appendChild(script)
+   script.src=src+'?v=17';document.body.appendChild(script)
   })
  }
  async function start(){

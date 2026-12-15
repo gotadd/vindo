@@ -348,14 +348,14 @@ function createForest(api){
   for(const panel of [note,help]){
    const title=document.createElement('strong');title.textContent='Bladmanteln · R eller ◎';
    title.style.color='#bcff8f';
-   panel.replaceChildren(title,document.createElement('br'),'Sex löv skyddar mot en träff i upp till 4 s. Laddas om på 10 s.')
+   panel.replaceChildren(title,document.createElement('br'),'Använd precis före en smäll. Sex löv skyddar dig mot en träff i högst 4 s. Laddas om på 10 s.')
   }
   let phase,elapsed,hit,shield,cool,notice;
   const start=new T.Vector3(),end=new T.Vector3();
   function paint(){
    button.hidden=help.hidden=!state.leafMantle;
    note.hidden=!notice||!$('magicNote').hidden;
-   button.disabled=cool>0;
+   button.classList.toggle('charging',cool>0);button.disabled=cool>0;
    const label=cool?Math.ceil(cool)+' s':'◎';
    if(button.textContent!==label)button.textContent=label;
    cloak.visible=shield>0

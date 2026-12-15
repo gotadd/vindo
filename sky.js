@@ -325,13 +325,13 @@ function createSky(api){
   for(const panel of [note,help]){
    const title=document.createElement('strong');title.textContent='Molnklonen · R eller ◎';
    title.style.color='#bcf7ff';
-   panel.replaceChildren(title,document.createElement('br'),'Kopian lockar luftvarelser inom 7 m på samma ö i 5 s. Laddas om på 10 s.')
+   panel.replaceChildren(title,document.createElement('br'),'Lämna en kopia och smit undan. I 5 s lockar den luftvarelser inom 7 m på samma ö. Laddas om på 10 s.')
   }
   let split,real,life,cool,notice,island;
   function paint(){
    button.hidden=help.hidden=!state.echoFox;
    note.hidden=!notice||!$('magicNote').hidden;
-   button.disabled=cool>0||!!flight;
+   button.classList.toggle('charging',cool>0);button.disabled=cool>0||!!flight;
    const label=cool?Math.ceil(cool)+' s':'◎';
    if(button.textContent!==label)button.textContent=label
   }

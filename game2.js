@@ -243,7 +243,7 @@ function createFoam(){
  note.textContent=help.textContent='Skumsnäckan · R eller ◎';
  for(const panel of [help,note]){
   const title=document.createElement('strong');title.textContent=panel.textContent;
-  panel.replaceChildren(title,document.createElement('br'),'Lyft närmaste puff inom 8 m i en bubbla i 3 s. Laddas om på 6 s.')
+  panel.replaceChildren(title,document.createElement('br'),'Blir du jagad? Bubblan lyfter närmaste puff inom 8 m i 3 s så du kan fly. Laddas om på 6 s.')
  }
  let target=null,lift=0,cool=0,notice=0;
  function release(){
@@ -253,7 +253,7 @@ function createFoam(){
  function paint(){
   button.hidden=help.hidden=!state.foamShell;
   note.hidden=!notice||!$('magicNote').hidden;
-  button.disabled=cool>0;
+  button.classList.toggle('charging',cool>0);button.disabled=cool>0;
   const text=cool?Math.ceil(cool)+' s':'◎';
   if(button.textContent!==text)button.textContent=text
  }
