@@ -136,6 +136,7 @@ function createForest(api){
  motes.setAttribute('position',new T.Float32BufferAttribute(dots,3));
  const insects=new T.Points(motes,new T.PointsMaterial({color:0xc9ff98,size:.081,transparent:true,opacity:.87}));
  scene.add(insects);
+ const crests=createCrests();
  // Marsh wisps hide behind floating leaf masks. Two pulses release their drops.
  for(const [x,z] of [[-8,11],[9,10],[-10,-9]]){
   const wisp=group(scene,x,1,z);
@@ -146,7 +147,7 @@ function createForest(api){
    ball(wisp,0xb6ed77,s*.42,.63,0,.18,.4,.15).rotation.z=-s*.69;
    ball(wisp,lilac,s*.62,-.28,0,.17,.21,.18)
   }
-  batch(wisp);foes.push({x,z,wisp,shadow:shade(scene,x,z,.59),life:2,stun:0})
+  batch(wisp);foes.push({x,z,wisp,setCrest:crests.attach(wisp,'leaf',2,2,.64),shadow:shade(scene,x,z,.59),life:2,stun:0})
  }
  // Slot 3 used to be a wisp. Keep its saved defeat ID when upgrading.
  const frog=group(scene,10,.61,-9),skin=group(frog);
@@ -523,7 +524,7 @@ function createForest(api){
  const roots=createRoots(api,{line,loop,bright,drop});
  function reset(){
   state.rootLantern=state.rootLantern===true;
-  owl.reset();roller.reset();roots.reset();calmFrog();sleep=0;spores.visible=false;
+  crests.clear();owl.reset();roller.reset();roots.reset();calmFrog();sleep=0;spores.visible=false;
   state.coins??=0;state.seals??=[false,false,false];state.mirrors??=[1,2];state.bloom??=0;
   state.defeated??=[];state.won??=false;
   chime.visible=state.seals[0];moss.visible=state.seals[1];burst=0;strike.visible=false;echo=0;beat=flash=-1;pop=0;landed=boss=ready=wave.visible=aura.visible=false;hits=0;real=0;cooldown=radius=0;
@@ -532,7 +533,7 @@ function createForest(api){
   loot.length=0;
   for(const [x,z,n] of readLoot(state))if(n===1)drop(x,z);
   foes.forEach(({x,z,wisp,shadow},i)=>{
-   const f=foes[i];f.life=state.defeated.includes(i)?0:2;f.stun=f.asleep=0;
+   const f=foes[i];f.life=state.defeated.includes(i)?0:2;f.setCrest?.(f.life);f.stun=f.asleep=0;
    wisp.scale.setScalar(1);wisp.position.set(x,f===jumper?.61:1,z);shadow.position.set(x,.03,z);wisp.visible=shadow.visible=f.life>0
   });refresh()
  }
@@ -588,7 +589,7 @@ function createForest(api){
    if(f.life&&(boosted?d<=(f.asleep>0?7:5):d<3.75)){
     if(boosted)owl.thread(i,v);
     f.stun=state.rootLantern?1:.51;tone(350,.23);
-    f.life=boosted&&f.asleep>0?0:f.life-1;
+    f.life=boosted&&f.asleep>0?0:f.life-1;f.setCrest?.(f.life,true);
     if(!f.life){
      f.wisp.visible=f.shadow.visible=false;
      if(f===jumper)scatterSpores();
@@ -646,7 +647,7 @@ function createForest(api){
    }
    if(api.grounded())landed=false
   }
-  roots.update(dt);drift(dt);
+  roots.update(dt);drift(dt);crests.update(dt,time);
   for(const f of foes)if(f.life){
    const v=f.wisp.position,d=distance(v.x,v.z),chase=d<5&&distance(f.x,f.z)<6;
    f.stun=Math.max(0,f.stun-dt);
@@ -697,5 +698,5 @@ function createForest(api){
  }
  reset();
  const pendingLoot=()=>loot.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,14],secondary:roller.secondary,block:roller.block,pendingLoot,shots,valid,update,cast,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
+ return {spawn:[0,14],secondary:roller.secondary,block:roller.block,pendingLoot,shots,valid,update,faceCrests:crests.faceCamera,cast,pulse,act,reset,hud:()=>boss?'✦ '+'●'.repeat(3-hits)+'○'.repeat(hits):state.seals.map(b=>b?'◆':'◇').join('')}
 }

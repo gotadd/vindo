@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=20';document.body.appendChild(script)
+   script.src=src+'?v=21';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -224,6 +224,7 @@ const campaign=(()=>{
     const x=camera.position.x-treePos.x,z=camera.position.z-treePos.z,u=camera.position.x-pos.x,v=camera.position.z-pos.z,k=(x*u+z*v)/Math.max(.01,u*u+v*v);
     o.visible=film>=0?hypot(x,z)>6:(k>1||k<-.32||hypot(x-k*u,z-k*v)>2.35)
    }
+   level.faceCrests();
    renderer.render(scene,camera);requestAnimationFrame(frame)
   }
   window.onresize=resize;window.onblur=()=>{if(play)pause()};

@@ -193,6 +193,8 @@ if(!Array.isArray(state.defeated))state.defeated=[];
 for(const [i,m] of foes.entries())if(state.lit[m.king?6:1]||state.defeated.includes(i)){
  m.h=0;m.o.visible=m.s.visible=false
 }
+const crests=createCrests();
+for(const m of foes)if(!m.king)m.setCrest=crests.attach(m.o,'shell',3,m.h,1.43);
 for(const [x,z,n] of readLoot(state))drop(x,z,n);
 let wave=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({color:0x93ffff,transparent:true,side:T.DoubleSide}));wave.rotation.x=-PI/2;scene.add(wave);
 // Bubbelbus is a friendly encounter, outside the saved enemy index.
@@ -490,7 +492,7 @@ function hitTargets(reach,whirl){
 }
 function hitFoe(m,damage){
  const {x,z}=m.o.position;
- m.h=Math.max(0,m.h-damage);m.cool=.48;spark(x,z,0xb799ff);tone(480);
+ m.h=Math.max(0,m.h-damage);m.setCrest?.(m.h,true);m.cool=.48;spark(x,z,0xb799ff);tone(480);
  if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else checkpoint(1,foes.every(f=>f.king||!f.h))}
 }
 function valid(x,z){
@@ -519,6 +521,7 @@ function winLevel(){
  [330,440,554,660,880,1108].forEach((f,i)=>tone(f,.85,i*.15));menu(true)
 }
 function retryLevel(){
+ crests.clear();
  storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=maxHP();inv=1.65;
  pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
  state.echoShell=false;tideSeal.reset();
@@ -527,7 +530,7 @@ function retryLevel(){
  state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
  for(let a of things){a.x=a.homeX;a.z=a.homeZ;a.o.position.set(a.x,0,a.z);a.lock=false;a.o.visible=true}
  for(let m of foes){
-  m.h=m.king?8:3;m.cool=0;m.o.visible=m.s.visible=true;
+  m.h=m.king?8:3;m.setCrest?.(m.h);m.cool=0;m.o.visible=m.s.visible=true;
   m.o.position.set(m.x,0,m.z);m.o.scale.setScalar(m.king?1.85:1);m.s.position.set(m.x,.028,m.z)
  }
  for(let {c,bird} of cages){c.visible=bird.visible=true;bird.position.set(c.position.x,.58,c.position.z)}
@@ -572,6 +575,7 @@ function update(dt){
  q.y=.58*Math.abs(sin(t*3.1+m.x));m.s.position.set(q.x,.028,q.z);m.o.scale.y=(m.king?1.85:1)*(m.cool>.21?.47:.91+q.y*.33);
  if(chase&&d<(m.king?1.75:1.17)&&inv<=0&&pos.y<1&&m.cool<=0){m.cool=.64;loseHeart()}
  }
+ crests.update(dt,t);
  for(let i=loot.length-1;i>=0;i--){let {b,n}=loot[i],v=b.position;v.y=.71+.14*sin(t*4);b.rotation.y=t*3;let d=dist(v.x,v.z);
  if(d<(state.tideHeart?6:3.8)){v.x+=(pos.x-v.x)*dt*6;v.z+=(pos.z-v.z)*dt*6}
  if(d<.89){scene.remove(b);loot.splice(i,1);state.coins+=n;if(n>=2)hp=Math.min(maxHP(),hp+1);tone(965);refresh();save();}}
@@ -613,7 +617,7 @@ function graphics(q){
  sun.castShadow=q===2;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.045;sun.shadow.bias=-.0003;
  Object.assign(sun.shadow.camera,{left:-48,right:48,bottom:-48,top:48,near:.5,far:130});sun.shadow.camera.updateProjectionMatrix();sun.position.set(-38,64,28);
  fixed.children[0].receiveShadow=true;
- for(let a of [...occlude,p,...things.map(a=>a.o),...foes.map(m=>m.o)])a.traverse(o=>{if(o.isMesh)o.castShadow=true});
+ for(let a of [...occlude,p,...things.map(a=>a.o),...foes.map(m=>m.o)])a.traverse(o=>{if(o.isMesh&&!o.userData.crest)o.castShadow=true});
  resize();try{localStorage.setItem('vindo.quality',q)}catch{}
 }
 grades.forEach((b,i)=>b.onclick=()=>graphics(i));graphics([0,1,2].includes(quality)?quality:1);
@@ -657,6 +661,7 @@ let filmLast=0;function frame(ms){
  let reach=storm.active?Math.min(17,Math.max(7.4,8.35/camera.aspect-3.5)):7.4,d=cos(pitch)*reach;camera.position.set(pos.x+sin(yaw)*d,1.42+pos.y*.62+sin(pitch)*reach,pos.z+cos(yaw)*d);camera.lookAt(pos.x,1.28+pos.y*.62,pos.z)}
  for(let o of occlude){let a=o.position,x=camera.position.x-a.x,z=camera.position.z-a.z,u=camera.position.x-pos.x,v=camera.position.z-pos.z,k=(x*u+z*v)/(u*u+v*v);
  o.visible=filmTime>=0?(o==tower||hypot(x,z)>6.5):!play||k>1||k<-.32||hypot(x-k*u,z-k*v)>(o==tower?2.45:2.55)}
- filmLast=ms;sky.position.copy(camera.position);renderer.render(scene,camera);requestAnimationFrame(frame)
+ filmLast=ms;sky.position.copy(camera.position);crests.faceCamera();
+ renderer.render(scene,camera);requestAnimationFrame(frame)
 }
 $('start').disabled=false;$('start').textContent=state.seen||state.won||count()||state.opened.length?'Fortsätt  ▶':'Spela  ▶';$('reset').hidden=!(state.seen||state.won||count()||state.opened.length);frame(0)

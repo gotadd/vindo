@@ -140,6 +140,7 @@ function createSky(api){
   for(let i=0;i<5;i++)box(land,i%2?ivory:rose,-20.87+.28*i,2.55,z,.3,.81-i*.14,.09)
  }
  // East. Each crystal is protected by its own creature.
+ const crests=createCrests();
  function creature(x,z,kind,home){
   const o=group(scene,x,.8,z),body=group(o),wings=[],c=kind?0x6e47d1:0xf56a41;
   ball(body,c,0,0,0,.65,.59,.56,1);
@@ -158,7 +159,8 @@ function createSky(api){
    batch(wing);wings.push(wing)
   }
   ball(body,amber,0,-.12,.52,.126,.095,.15,0);batch(body);
-  enemies.push({o,wings,home,x,z,kind,life:kind?2:3,stun:0,mark:shade(scene,x,z,.64)})
+  const life=kind?2:3;
+  enemies.push({o,wings,home,x,z,kind,life,setCrest:crests.attach(o,'feather',life,life,.59),stun:0,mark:shade(scene,x,z,.64)})
  }
  const lilac=0xd9a5ff;
  for(const [i,[x,z]] of [[19,-2],[24,0],[19,2]].entries()){
@@ -266,7 +268,8 @@ function createSky(api){
  function damage(e,i,boost=false){
   const v=e.o.position;
   e.stun=Math.max(e.stun,boost?.9:.48);tone(321,.18);
-  if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
+  e.life--;e.setCrest(e.life,true);
+  if(!e.life){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
  }
  function cast(){
   flash=.45;
@@ -526,12 +529,12 @@ function createSky(api){
   fogTime=0;jellyLife=state.cloudJelly===true?0:2;
   jelly.visible=mist.visible=!!jellyLife;mist.material.color.setHex(mint);
   flash=0;bolts.forEach(b=>b.visible=false);
-  initialise();flight=null;fox.reset();runner.reset();
+  crests.clear();initialise();flight=null;fox.reset();runner.reset();
   for(let o of drops)scene.remove(o);
   drops.length=0;
   for(const [x,z,n] of readLoot(state))if(n===1)shard(x,z);
   enemies.forEach((e,i)=>{
-   e.life=state.defeated.includes(i)?0:e.kind?2:3;e.stun=0;
+   e.life=state.defeated.includes(i)?0:e.kind?2:3;e.setCrest(e.life);e.stun=0;
    e.o.position.set(e.x,.8,e.z);e.o.visible=e.mark.visible=e.life>0
   });
   refresh();spider.reset();weave.reset()
@@ -606,7 +609,7 @@ function createSky(api){
   return hit
  }
  function update(dt){
-  time+=dt;fox.update(dt);runner.update(dt);
+  time+=dt;crests.update(dt,time);fox.update(dt);runner.update(dt);
   if(jellyLife){
    const beat=sin(time*(jellyLife===1?6:3));
    jelly.position.y=1.36+.19*beat;bell.scale.set(1+.08*beat,1-.13*beat,1+.08*beat);
@@ -679,6 +682,6 @@ function createSky(api){
  }
  reset();
  const pendingLoot=()=>drops.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,0],walk:runner.walk,secondary:fox.secondary,pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
+ return {spawn:[0,0],walk:runner.walk,secondary:fox.secondary,pendingLoot,shots,valid,update,faceCrests:crests.faceCamera,cast,act,pulse,reset,get flying(){return !!flight},
   hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
 }

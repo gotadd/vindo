@@ -90,3 +90,78 @@ function readLoot(state){
  state.pendingLoot=drops;
  return drops;
 }
+
+// One faceted comb per creature. Draw the gold blade first so it survives to the last hit.
+// Broken facets from simultaneous hits share one short-lived, fixed-size spark buffer.
+function createCrests(){
+ const list=[],shards=[],buffer=new T.BufferGeometry();
+ const points=new T.BufferAttribute(new Float32Array(9*192),3).setUsage(T.DynamicDrawUsage);
+ buffer.setAttribute('position',points);buffer.setDrawRange(0,0);
+ const burst=new T.Mesh(buffer,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));
+ burst.name='Kristallgnistor';burst.frustumCulled=false;burst.visible=false;scene.add(burst);
+ function split(o,first,last){
+  o.updateWorldMatrix(true,false);
+  const a=o.geometry.attributes.position;
+  for(let i=first;i<last&&shards.length<192;i+=3){
+   const tri=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(a,i+j).applyMatrix4(o.matrixWorld));
+   const center=tri[0].clone().add(tri[1]).add(tri[2]).multiplyScalar(1/3);
+   for(const v of tri)v.sub(center);
+   const phi=i*2.4;
+   shards.push({tri,center,age:0,dx:cos(phi)*2,dy:1.55+sin(phi*4),dz:sin(phi)*2})
+  }
+ }
+ function attach(parent,shape,max,hp,y){
+  const vertices=[],colors=[];
+  const shell=shape==='shell',leaf=shape==='leaf';
+  const rim=shell?[[0,0],[-.18,.24],[-.18,.37],[-.11,.41],[-.065,.39],[0,.46],[.065,.39],[.11,.41],[.18,.37],[.18,.24]]:
+   leaf?[[0,0],[-.15,.18],[-.14,.36],[0,.56],[.14,.36],[.15,.18]]:
+   [[0,0],[-.14,.19],[-.07,.2],[-.13,.3],[-.1,.46],[0,.63],[.12,.36],[.052,.32],[.14,.28],[.1,.13]];
+  for(let i=0;i<max;i++){
+   const side=max===2?(i?1:-1):[0,-1,1][i],a=side*(max===2?.37:.56);
+   const point=(x,h,d=0)=>[side*.17+x*cos(a)+h*sin(a),h*cos(a)-x*sin(a),d];
+   const color=new T.Color(!i?0xffbe28:shell?0x65efff:leaf?0x98ff54:0xbb9aff);
+   for(let j=0;j<rim.length;j++){
+    vertices.push(...point(...rim[j]),...point(...rim[(j+1)%rim.length]),...point(0,.22,.11));
+    const shade=color.clone().multiplyScalar(j<rim.length/2?.55:1);
+    colors.push(...shade.toArray(),...color.toArray(),1,.98,.85)
+   }
+  }
+  const geo=new T.BufferGeometry(),stride=rim.length*3;
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const o=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  o.name='Kristallkam';o.position.y=y;o.userData.crest=shape;parent.add(o);
+  let count=max;
+  function set(value,hit=false){
+   if(hit&&value<count)split(o,value*stride,count*stride);
+   count=value;geo.setDrawRange(0,count*stride);o.visible=count>0;
+   o.scale.setScalar(1)
+  }
+  set(hp);
+  list.push({o,animate(t){
+   if(count===1)o.scale.setScalar(1.09+.085*sin(t*5))
+  }});
+  return set
+ }
+ function faceCamera(){
+  for(const {o} of list){
+   if(!o.visible)continue;
+   const parent=o.parent,v=parent.position;
+   o.rotation.y=Math.atan2(camera.position.x-v.x,camera.position.z-v.z)-parent.rotation.y
+  }
+ }
+ function clear(){shards.length=0;burst.visible=false;buffer.setDrawRange(0,0)}
+ function update(dt,t){
+  for(const crest of list)crest.animate(t);
+  if(!shards.length){burst.visible=false;return}
+  let k=0;
+  for(let i=shards.length-1;i>=0;i--){
+   const s=shards[i],a=Math.max(0,(s.age+=dt)-.09);
+   if(a>=.28){shards.splice(i,1);continue}
+   const size=(1-a/.28)**2,c=s.center;
+   for(const v of s.tri)points.setXYZ(k++,c.x+a*s.dx+v.x*size,c.y+a*(s.dy-a*5)+v.y*size,c.z+a*s.dz+v.z*size)
+  }
+  buffer.setDrawRange(0,k);points.needsUpdate=true;burst.visible=k>0
+ }
+ return {attach,update,faceCamera,clear}
+}
