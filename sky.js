@@ -263,9 +263,9 @@ function createSky(api){
   const beam=new T.Line(geometry,new T.LineBasicMaterial({color:[mint,ivory,lilac][i]}));
   beam.frustumCulled=false;scene.add(beam);return beam
  });
- function damage(e,i){
+ function damage(e,i,boost=false){
   const v=e.o.position;
-  e.stun=.48;tone(321,.18);
+  e.stun=Math.max(e.stun,boost?.9:.48);tone(321,.18);
   if(--e.life===0){e.o.visible=e.mark.visible=false;state.defeated.push(i);spill(v.x,v.z,3);refresh();save()}
  }
  function cast(){
@@ -404,13 +404,129 @@ function createSky(api){
    const v=e.o.position,c=clone.position;
    return life&&e.home===island&&hypot(v.x-c.x,v.z-c.z)<=7?c:null
   }
-  return {reset,pulse,secondary,update,lure,dismiss}
+  return {reset,pulse,secondary,update,lure,dismiss,get decoy(){return life?clone.position:null}}
+ }
+ // The runner leads the player along the west rim, away from the vanes.
+ const runner=createRunner();
+ function createRunner(){
+  const route=[[-25,3],[-26,.6],[-25,-2.5]];
+  const o=group(scene,-25,0,3),body=group(o,0,.53),ears=[],pads=[];
+  o.name='Vindlöparen';shade(o,0,0,.64);
+  ball(body,0x1ac4bc,0,0,0,.42,.49,.51);
+  ball(body,ivory,0,-.05,.26,.31,.34,.31);
+  ball(body,0x40dbcb,0,.41,.19,.52,.45,.44);
+  ball(body,ivory,0,.32,.55,.26,.15,.13);
+  ball(body,rose,0,.38,.675,.075,.05,.04);
+  ball(body,ivory,0,.01,-.52,.23);
+  for(const s of [-1,1]){
+   ball(body,navy,s*.21,.48,.578,.058,.096,.06);
+   ball(body,ivory,s*.25,-.36,.21,.174,.14,.31);
+   ball(body,0x17aea9,s*.36,-.06,.21,.116,.24,.14).rotation.z=s*.48;
+   const ear=group(o,s*.18,1.22,.14);
+   ball(ear,0x33daca,0,.54,0,.225,.69,.122);
+   ball(ear,ivory,0,.58,.057,.168,.56,.09);
+   for(let j=0;j<3;j++)box(ear,amber,0,.34+j*.22,.15,.29,.05,.025);
+   batch(ear);ears.push(ear)
+  }
+  batch(body);
+  for(const [x,z] of route){
+   const pad=group(scene,x,.11,z),mat=shine(mint);
+   pad.name='Vindavtryck';
+   ball(pad,mat,0,0,.14,.31,.075,.24);
+   for(let j=-1;j<=1;j++)ball(pad,mat,j*.25,0,-.24+.09*Math.abs(j),.105,.075,.142);
+   const halo=rim(pad,0,0,0,.65,mint);
+   pads.push({pad,mat,halo})
+  }
+  const feather=group(),ring=rim(scene,0,0,0,1,mint);
+  feather.name='Vindstegsfjäder';ring.name='Klonpuls';
+  box(feather,ivory,0,0,0,.028,.79,.026);
+  for(let j=0;j<5;j++)for(const s of [-1,1]){
+   ball(feather,j%2?mint:amber,s*.081,j*.114-.17,0,.069,.17,.055,0).rotation.z=-s*.69
+  }
+  batch(feather);
+  const note=$('echoNote'),help=$('echoHelp');
+  for(const panel of [note,help]){
+   const title=document.createElement('strong');title.textContent='Vindsteget';
+   title.style.color='#96fff3';
+   panel.replaceChildren(title,' · Spring 5 m. F eller ◉ knuffar längre. Din Molnklon pulserar också.')
+  }
+  const start=new T.Vector3(),end=new T.Vector3();
+  let step,hop,charge,notice,flash;
+  function paint(){
+   pads.forEach(({pad,mat,halo},i)=>{
+    pad.visible=!state.windStep;
+    mat.color.setHex(i===step?mint:i<step?amber:navy);
+    halo.visible=i===step
+   })
+  }
+  function reset(){
+   state.windStep=state.windStep===true;
+   step=hop=charge=notice=flash=0;
+   o.position.set(-25,0,3);
+   o.visible=help.hidden=!state.windStep;
+   feather.visible=ring.visible=false;note.hidden=true;paint()
+  }
+  function pulse(){
+   if(state.windStep||hop||step!==3||distance(o.position.x,o.position.z)>3.62)return false;
+   state.windStep=true;o.visible=help.hidden=false;
+   notice=7;note.hidden=!$('magicNote').hidden||!$('foamNote').hidden;
+   paint();save();tone(988,.37);tone(1318,.4,.14);return true
+  }
+  function walk(m){
+   if(!state.windStep||charge>=5||flight)return;
+   charge=charge+m>=5-1e-8?5:charge+m;
+   if(charge===5)tone(880,.2)
+  }
+  function consume(){
+   if(charge<5)return false;
+   charge=0;feather.visible=false;tone(659,.25);
+   if(fox.decoy){
+    ring.position.copy(fox.decoy);ring.position.y+=.62;
+    ring.visible=true;ring.scale.setScalar(.32);flash=.4;tone(1046,.3,.1)
+   }
+   return true
+  }
+  function update(dt){
+   if(state.windStep){
+    const busy=!$('magicNote').hidden||!$('foamNote').hidden;
+    if(!busy)notice=Math.max(0,notice-dt);
+    note.hidden=busy||!notice;
+    feather.visible=charge>=5&&!flight;
+    if(feather.visible){
+     feather.position.copy(pos);feather.position.y+=2.68+.07*sin(5*time);
+     feather.rotation.set(0,api.yaw(),-.47)
+    }
+    if(flash>0){
+     flash=Math.max(0,flash-dt);ring.visible=flash>0&&!flight;
+     ring.scale.setScalar(.32+3.28*(1-flash/.4))
+    }
+    return
+   }
+   if(step<3){
+    const [x,z]=route[step];
+    pads[step].halo.scale.setScalar(.7+.1*sin(time*6));
+    if(!flight&&api.grounded()&&distance(x,z)<.87){
+     step++;tone(440+step*122,.21);paint();
+     start.copy(o.position);end.set(route[Math.min(step,2)][0],0,route[Math.min(step,2)][1]);
+     hop=.65
+    }
+   }
+   if(hop){
+    hop=hop-dt<1e-8?0:hop-dt;
+    const u=1-hop/.65;
+    o.position.lerpVectors(start,end,u);o.position.y+=1.36*sin(PI*u)
+   }
+   o.rotation.y=Math.atan2(pos.x-o.position.x,pos.z-o.position.z);
+   body.position.y=.53+.035*sin(5*time);
+   ears.forEach((ear,i)=>ear.rotation.z=(i?1:-1)*((step===3&&!hop?1.26:hop?.62:.22)+.08*sin(4*time)))
+  }
+  return {reset,pulse,walk,consume,update}
  }
  function reset(){
   fogTime=0;jellyLife=state.cloudJelly===true?0:2;
   jelly.visible=mist.visible=!!jellyLife;mist.material.color.setHex(mint);
   flash=0;bolts.forEach(b=>b.visible=false);
-  initialise();flight=null;fox.reset();
+  initialise();flight=null;fox.reset();runner.reset();
   for(let o of drops)scene.remove(o);
   drops.length=0;
   for(const [x,z,n] of readLoot(state))if(n===1)shard(x,z);
@@ -468,7 +584,8 @@ function createSky(api){
   if(fox.pulse())return true;
   if(weave.pulse())return true;
   if(bridge.visible&&distance(0,-22)<10)return spider.pulse();
-  let hit=false;
+  const boost=runner.consume();
+  let hit=runner.pulse();
   if(jellyLife&&distance(4,25)<(state.windEcho?5.2:3.62)){
    hit=true;mist.material.color.setHex(amber);tone(825,.28);
    if(--jellyLife===0){
@@ -477,8 +594,9 @@ function createSky(api){
   }
   enemies.forEach((e,i)=>{
    const v=e.o.position;
-   if(e.life&&distance(v.x,v.z)<(state.windEcho?5.2:3.62)){
-    hit=true;damage(e,i)
+   const copy=boost&&fox.lure(e);
+   if(e.life&&(distance(v.x,v.z)<(state.windEcho?5.2:3.62)||(copy&&hypot(v.x-copy.x,v.z-copy.z)<=3.6))){
+    hit=true;damage(e,i,boost)
    }
   });
   caches.forEach((o,i)=>{
@@ -488,7 +606,7 @@ function createSky(api){
   return hit
  }
  function update(dt){
-  time+=dt;fox.update(dt);
+  time+=dt;fox.update(dt);runner.update(dt);
   if(jellyLife){
    const beat=sin(time*(jellyLife===1?6:3));
    jelly.position.y=1.36+.19*beat;bell.scale.set(1+.08*beat,1-.13*beat,1+.08*beat);
@@ -561,6 +679,6 @@ function createSky(api){
  }
  reset();
  const pendingLoot=()=>drops.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,0],secondary:fox.secondary,pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
+ return {spawn:[0,0],walk:runner.walk,secondary:fox.secondary,pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
   hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
 }

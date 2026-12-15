@@ -44,7 +44,7 @@ const campaign=(()=>{
  function load(src){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');script.onload=resolve;script.onerror=reject;
-   script.src=src+'?v=19';document.body.appendChild(script)
+   script.src=src+'?v=20';document.body.appendChild(script)
   })
  }
  async function start(){
@@ -188,9 +188,11 @@ const campaign=(()=>{
    if(level.flying)x=z=0;
    let len=hypot(x,z),speed=6.7*dt/Math.max(1,len),dx=(x*cos(yaw)+z*sin(yaw))*speed,dz=(z*cos(yaw)-x*sin(yaw))*speed;
    if(len>.08){
+    const fromX=pos.x,fromZ=pos.z;
     p.rotation.y=Math.atan2(dx,dz);
     if(level.valid(pos.x+dx,pos.z))pos.x+=dx;
-    if(level.valid(pos.x,pos.z+dz))pos.z+=dz
+    if(level.valid(pos.x,pos.z+dz))pos.z+=dz;
+    if(grounded())level.walk?.(hypot(pos.x-fromX,pos.z-fromZ))
    }
    if(level.flying)vy=0;else{vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0}
    shadow.position.set(pos.x,.03,pos.z);p.visible=inv<=0||sin(clock*28)>-.4;
