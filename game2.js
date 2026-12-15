@@ -181,7 +181,7 @@ function explore(dt){
   a.last=on
  })
 }
-for(let [x,z] of islands.slice(4)){prop(x-3.5,z+2,true);prop(x+3.7,z+2.6);prop(x-3.7,z-2.6)}
+for(let [x,z] of islands.slice(4)){prop(x-3.5,z+2,true);if(x===-23&&z===24)prop(-18,23);else prop(x+3.7,z+2.6);prop(x-3.7,z-2.6)}
 {
  mob(0,25,0xf55029);let king=foes.at(-1);king.king=true;king.h=8;king.o.scale.setScalar(1.85);
  cyl(king.o,gold,0,1.5,0,.48,.39,.3);
@@ -374,6 +374,102 @@ function createStrandStar(){
  }
  reset();return {o,core,hit,reset,update}
 }
+const tideSeal=createTideSeal();
+function createTideSeal(){
+ const x=-21,z=29,o=group(scene,x,0,z),body=group(o),tail=group(o,0,.32,-.64);
+ o.name='Tidvattensälen';shade(o,0,0,.83);
+ ball(body,0x11acb3,0,.46,0,.6,.51,.91);
+ ball(body,0x9bfff1,0,.44,.49,.5,.44,.51);
+ ball(body,0x1acbc4,0,.97,.45,.57,.53,.58);
+ ball(body,cream,0,.91,.89,.34,.21,.23);
+ ball(body,ink,0,.99,1.1,.089,.056,.055);
+ for(const side of [-1,1]){
+  ball(body,ink,side*.235,1.13,.955,.078,.099,.063);
+  ball(body,cream,side*.25,1.16,1.004,.028);
+  ball(body,0xff9990,side*.369,.97,.866,.1,.049,.048);
+  ball(body,0x14adae,side*.56,.27,.25,.19,.16,.51).rotation.y=side*.58;
+  ball(tail,0x08bfbf,side*.185,0,-.39,.23,.118,.49).rotation.y=-side*.47
+ }
+ batch(body);batch(tail);
+ const crown=group(o,0,1.41,.4),shell=luminous(0xffaf54),pearls=[];
+ crown.name='Snäckkrona';
+ cyl(crown,gold,0,0,0,.355,.32,.115);
+ for(let i=-3;i<=3;i++){
+  const a=i*.38;
+  ball(crown,shell,.21*sin(a),.21*cos(a),.16,.104,.255,.09).rotation.z=-a
+ }
+ for(const s of [-1,1])pearls.push(ball(crown,luminous(0xfffab9),s*.23,.08,.28,.086));
+ const surf=group(o,0,.14,0),froth=group(surf);
+ ring(surf,0,0,0,1,luminous(0xb1ffff)).rotation.x=-PI/2;
+ for(let i=0;i<24;i++)ball(froth,cream,sin(i*PI/12),0,cos(i*PI/12),.09,.054,.09,0);
+ batch(froth);
+ const echo=new T.Mesh(new T.RingGeometry(.9,1,48),new T.MeshBasicMaterial({color:0xffdd60,transparent:true,side:T.DoubleSide}));
+ echo.rotation.x=-PI/2;scene.add(echo);
+ const note=$('echoNote'),help=$('echoHelp');
+ for(const panel of [note,help]){
+  const title=document.createElement('strong');title.textContent='Ekomusslan · F eller ◉';
+  panel.replaceChildren(title,' · Pulsen träffar automatiskt vanliga puffar igen efter 0,3 s.')
+ }
+ let hits,wait,radius,open,notice,delay,age,reach;
+ const marked=[];
+ function reset(){
+  state.echoShell=state.echoShell===true;
+  o.visible=help.hidden=!state.echoShell;surf.visible=echo.visible=false;note.hidden=true;
+  hits=radius=open=notice=delay=0;age=1;wait=1.1;marked.length=0;
+  pearls.forEach(b=>b.visible=true)
+ }
+ function pulse(){
+  if(!open||dist(x,z)>pulseRadius())return;
+  open=radius=0;surf.visible=false;wait=1.1;
+  pearls[hits++].visible=false;spark(x,z,gold,1.65);tone(880,.3);
+  if(hits===2){
+   state.echoShell=true;o.visible=help.hidden=false;
+   for(let i=-1;i<=1;i++)drop(x+i*.58,z+.42*Math.abs(i),1);
+   notice=7;note.hidden=!$('magicNote').hidden||!$('foamNote').hidden;
+   tone(1109,.36,.15);tone(1320,.44,.3);save()
+  }
+ }
+ function schedule(r){
+  if(!state.echoShell)return;
+  marked.length=0;
+  for(const m of foes)if(!m.king&&m.h&&dist(m.o.position.x,m.o.position.z)<r)marked.push(m);
+  if(marked.length){delay=.3;reach=r;echo.position.copy(pos);echo.position.y+=.69}
+ }
+ function update(dt){
+  if(delay>0&&(delay-=dt)<1e-8){
+   delay=age=0;echo.visible=true;tone(1175,.34);tone(1568,.22,.07);
+   for(const m of marked)if(m.h)hitFoe(m,1);
+   marked.length=0
+  }
+  if(echo.visible){
+   age+=dt;echo.visible=age<.31;echo.scale.setScalar(.32+(reach-.32)*age/.31);echo.material.opacity=Math.max(0,1-age/.31)
+  }
+  if(state.echoShell){
+   const busy=!$('magicNote').hidden||!$('foamNote').hidden;
+   if(!busy)notice=Math.max(0,notice-dt);
+   note.hidden=busy||!notice;return
+  }
+  const d=dist(x,z);
+  if(d<5)o.rotation.y=Math.atan2(pos.x-x,pos.z-z);
+  body.position.y=.044*sin(t*3);
+  if(open>0)open=Math.max(0,open-dt);
+  else if(d>2){radius=0;wait=1.1;surf.visible=false}
+  else if(wait>0){
+   wait-=dt;
+   if(wait<=0){radius=.25;surf.visible=true;tone(363,.22)}
+  }else{
+   radius+=dt*1.72;
+   if(Math.abs(d-radius)<.45&&pos.y>.32){
+    open=2.5;surf.visible=false;wait=1.1;tone(988,.39)
+   }else if(radius>=2){surf.visible=false;radius=0;wait=1.1}
+  }
+  surf.scale.setScalar(Math.min(2,radius));
+  tail.rotation.x=surf.visible?-.23:d<2&&!open?.18+Math.max(0,1-wait)*1.13:.18;
+  shell.emissiveIntensity=open?2.3:.18;
+  crown.scale.setScalar(open?1.36+.12*sin(10*t):1)
+ }
+ reset();return {reset,pulse,schedule,update,get open(){return open},get hits(){return hits},surf,echo}
+}
 let waveRadius=0;
 function pulse(){
  if(!play||attack>0)return;attack=.52;rescue();storm.pulse();shellQuest.pulse();wave.position.copy(pos);wave.position.y+=.56;tone(181,.27);tone(363,.22,.05);
@@ -382,6 +478,7 @@ function pulse(){
  wave.material.color.setHex(powered?0x12ffca:0x93ffff);
  if(powered){state.starCharges--;tone(744,.29);spark(pos.x,pos.z,teal,pos.y+.53)}
  strandStar.hit();magic.update(0);foam.pop();
+ tideSeal.pulse();tideSeal.schedule(waveRadius);
  hitTargets(waveRadius,false);
  if(powered)save()
 }
@@ -389,8 +486,12 @@ const magic=createMagic(1,state,pos,()=>play,()=>hitTargets(7,true),tone);
 function hitTargets(reach,whirl){
  for(let a of things)if(!a.rock&&a.o.visible&&dist(a.x,a.z)<reach-(whirl?0:.15)){
  a.o.visible=false;spark(a.x,a.z,0xff854e);drop(a.x,a.z,2);state.opened.push(a.id);tone(610);save()}
- for(let m of foes){let {x,z}=m.o.position;if(m.h&&!(whirl&&m.king)&&dist(x,z)<(m.king?pulseRadius():reach)){m.h=Math.max(0,m.h-(whirl?3:1));m.cool=.48;spark(x,z,0xb799ff);tone(480);
- if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else checkpoint(1,foes.every(f=>f.king||!f.h))}}}
+ for(let m of foes){let {x,z}=m.o.position;if(m.h&&!(whirl&&m.king)&&dist(x,z)<(m.king?pulseRadius():reach))hitFoe(m,whirl?3:1)}
+}
+function hitFoe(m,damage){
+ const {x,z}=m.o.position;
+ m.h=Math.max(0,m.h-damage);m.cool=.48;spark(x,z,0xb799ff);tone(480);
+ if(!m.h){m.o.visible=m.s.visible=false;drop(x,z,5);if(m.king)light(6);else checkpoint(1,foes.every(f=>f.king||!f.h))}
 }
 function valid(x,z){
  return (islands.some(([a,b,r])=>hypot(a-x,b-z)<r-.23)||Math.abs(z-24*Math.round(z/24))<1.29&&Math.abs(z)<26&&Math.abs(x)<23||Math.abs(x-23*Math.round(x/23))<1.29&&Math.abs(x)<25&&Math.abs(z)<24)&&!solid.some(([a,b,r])=>hypot(a-x,b-z)<r)
@@ -420,6 +521,7 @@ function winLevel(){
 function retryLevel(){
  storm.reset();clear();held=null;seq=attack=vy=yaw=zone=0;pitch=.35;hp=maxHP();inv=1.65;
  pos.set(0,0,3.55);p.rotation.y=PI;p.visible=true;shadow.position.set(0,.032,pos.z);wave.visible=false;
+ state.echoShell=false;tideSeal.reset();
  state.foamShell=false;foam.reset();
  state.starFound=false;state.starCharges=0;strandStar.reset();magic.update(0);
  state.lit.fill(false);state.coins=0;state.opened=[];state.won=false;
@@ -457,7 +559,7 @@ function update(dt){
  let [dx,dz]=steer(),speed=dt*(held?4.8:6.7);walking=hypot(dx,dz)>.08;
  if(walking){p.rotation.y=Math.atan2(dx,dz);if(valid(pos.x+dx*speed,pos.z))pos.x+=dx*speed;if(valid(pos.x,pos.z+dz*speed))pos.z+=dz*speed}
  vy-=18*dt;pos.y=Math.max(0,pos.y+vy*dt);if(!pos.y)vy=0;
- moveRelics();followLantern(dt);
+ tideSeal.update(dt);moveRelics();followLantern(dt);
  shadow.position.set(pos.x,.032,pos.z);animateHero(t,walking,pos.y>0,false,attack);
  p.visible=inv<=0||sin(t*28)>-.4;
  if(held)held.o.position.set(pos.x,pos.y+2.35,pos.z)
