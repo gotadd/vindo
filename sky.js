@@ -282,11 +282,135 @@ function createSky(api){
    points.needsUpdate=true;damage(e,i)
   })
  }
+ // The harbour fox and its reflection never occupy a guardian slot.
+ const fox=createEchoFox();
+ function createEchoFox(){
+  const spots=[[-4.4,2],[-1,4.6]];
+  const silk=new T.MeshStandardMaterial({color:ivory,emissive:mint,emissiveIntensity:.3,flatShading:true});
+  function model(){
+   const o=group(),body=group(o),tails=[];
+   o.name='Ekoräven';
+   ball(body,ivory,0,0,0,.39,.39,.72);
+   ball(body,ivory,0,.33,.41,.53,.46,.47);
+   ball(body,ivory,0,.22,.79,.27,.22,.28);
+   ball(body,navy,0,.26,1.04,.086,.07,.07);
+   for(const side of [-1,1]){
+    cyl(body,ivory,side*.35,.87,.27,.009,.223,.62,5).rotation.z=-side*.33;
+    cyl(body,rose,side*.35,.87,.36,.006,.136,.4,5).rotation.z=-side*.33;
+    ball(body,navy,side*.215,.41,.82,.055,.086,.04);
+    ball(body,lilac,side*.31,.31,.744,.091,.045,.05);
+    for(const z of [-.42,.34])ball(body,ivory,side*.225,-.27,z,.115,.22,.15)
+   }
+   batch(body);
+   for(let i=-1;i<=1;i++){
+    const tail=group(o,0,0,-.35);
+    tail.rotation.y=i*.72;
+    ball(tail,silk,0,.03,-.52,.194,.22,.665);
+    ball(tail,shine(i===0?mint:lilac),0,.05,-1,.144,.158,.29);
+    tails.push(tail)
+   }
+   const shadow=shade(scene,0,0,.82);
+   shadow.material=new T.MeshBasicMaterial({transparent:true,opacity:.88,depthWrite:false});
+   return {o,shadow,tails}
+  }
+  const pair=[model(),model()];
+  const copy=hero(),clone=copy.p;
+  clone.name='Molnklonen';
+  const light=new T.MeshStandardMaterial({color:0xbfffff,emissive:0x66bfff,emissiveIntensity:.84,
+   vertexColors:true,transparent:true,opacity:.78,depthWrite:false});
+  clone.traverse(m=>{if(m.isMesh)m.material=light});
+  const halo=rim(clone,mint,0,.05,0,.77);
+  const button=$('foam'),note=$('foamNote'),help=$('foamHelp');
+  button.setAttribute('aria-label','Molnklonen (R)');
+  for(const panel of [note,help]){
+   const title=document.createElement('strong');title.textContent='Molnklonen · R eller ◎';
+   title.style.color='#bcf7ff';
+   panel.replaceChildren(title,document.createElement('br'),'Kopian lockar luftvarelser inom 7 m på samma ö i 5 s. Laddas om på 10 s.')
+  }
+  let split,real,life,cool,notice,island;
+  function paint(){
+   button.hidden=help.hidden=!state.echoFox;
+   note.hidden=!notice||!$('magicNote').hidden;
+   button.disabled=cool>0||!!flight;
+   const label=cool?Math.ceil(cool)+' s':'◎';
+   if(button.textContent!==label)button.textContent=label
+  }
+  function arrange(){
+   pair.forEach(({o,shadow},i)=>{
+    const [x,z]=split?spots[i]:[-3.5,3.5];
+    o.position.set(x,1.12,z);shadow.position.set(x,split&&i===1?.27:.04,z);
+    o.visible=shadow.visible=!state.echoFox&&(split||i===0);
+    shadow.material.color.setHex(i===real?0xffdb29:navy)
+   })
+  }
+  function dismiss(){
+   clone.visible=false;life=0;island=-1
+  }
+  function reset(){
+   state.echoFox=state.echoFox===true;
+   split=false;real=cool=notice=0;dismiss();arrange();paint()
+  }
+  function pulse(){
+   if(state.echoFox)return false;
+   let selected=-1,reach=state.windEcho?5.2:3.62;
+   pair.forEach(({o},i)=>{
+    if(!o.visible)return;
+    const d=distance(o.position.x,o.position.z);
+    if(d<=reach){selected=i;reach=d}
+   });
+   if(selected<0)return false;
+   if(!split){split=true;tone(659,.36);tone(880,.3,.16)}
+   else if(selected!==real){real=1-real;tone(294,.34)}
+   else{
+    state.echoFox=true;notice=7;save();
+    [587,740,988].forEach((f,i)=>tone(f,.38,.12*i))
+   }
+   arrange();paint();return true
+  }
+  function secondary(){
+   if(!state.echoFox||cool||flight)return;
+   island=islands.findIndex(([x,z,r])=>distance(x,z)<r);
+   life=5;cool=10;clone.visible=true;
+   clone.position.set(pos.x,.07,pos.z);clone.rotation.y=p.rotation.y;
+   tone(523,.4);tone(1046,.4,.12);paint()
+  }
+  function update(dt){
+   const tick=x=>x-dt<1e-8?0:x-dt;
+   life=tick(life);cool=tick(cool);
+   if($('magicNote').hidden)notice=tick(notice);
+   paint();
+   if(clone.visible){
+    if(!life||flight)dismiss();
+    else{
+     copy.animateHero(time,false,false,false,0);
+     light.opacity=Math.min(1,life*2)*(.73+.12*sin(time*6));
+     halo.scale.setScalar(.78+.14*sin(time*6))
+    }
+   }
+   if(state.echoFox)return;
+   silk.emissive.setHSL(.56+.14*sin(time*2),.91,.73);
+   pair.forEach(({o,tails},i)=>{
+    if(!o.visible)return;
+    const v=o.position;
+    v.y=1.16+.15*sin(3*time+i);
+    o.rotation.y=Math.atan2(pos.x-v.x,pos.z-v.z)+.49;
+    tails.forEach((tail,j)=>{
+     tail.rotation.x=.59+(i===real?.43*sin(time*6+j):0);
+     tail.rotation.y=(j-1)*.72+(i===real?.27*sin(time*5+j):0)
+    })
+   })
+  }
+  function lure(e){
+   const v=e.o.position,c=clone.position;
+   return life&&e.home===island&&hypot(v.x-c.x,v.z-c.z)<=7?c:null
+  }
+  return {reset,pulse,secondary,update,lure,dismiss}
+ }
  function reset(){
   fogTime=0;jellyLife=state.cloudJelly===true?0:2;
   jelly.visible=mist.visible=!!jellyLife;mist.material.color.setHex(mint);
   flash=0;bolts.forEach(b=>b.visible=false);
-  initialise();flight=null;
+  initialise();flight=null;fox.reset();
   for(let o of drops)scene.remove(o);
   drops.length=0;
   for(const [x,z,n] of readLoot(state))if(n===1)shard(x,z);
@@ -307,6 +431,7 @@ function createSky(api){
   if(flight)return false;
   const pad=launch.find(a=>distance(a.x,a.z)<1.8)||weave.pad();
   if(pad){
+   fox.dismiss();
    flight={start:pos.clone(),end:new T.Vector3(pad.tx,0,pad.tz),elapsed:0};
    p.rotation.y=Math.atan2(pad.tx-pos.x,pad.tz-pos.z);
    tone(392,.31);tone(659,.38,.13);return true
@@ -340,6 +465,7 @@ function createSky(api){
  }
  function pulse(){
   if(flight)return false;
+  if(fox.pulse())return true;
   if(weave.pulse())return true;
   if(bridge.visible&&distance(0,-22)<10)return spider.pulse();
   let hit=false;
@@ -362,7 +488,7 @@ function createSky(api){
   return hit
  }
  function update(dt){
-  time+=dt;
+  time+=dt;fox.update(dt);
   if(jellyLife){
    const beat=sin(time*(jellyLife===1?6:3));
    jelly.position.y=1.36+.19*beat;bell.scale.set(1+.08*beat,1-.13*beat,1+.08*beat);
@@ -414,9 +540,10 @@ function createSky(api){
   weave.update(dt);
   for(const e of enemies)if(e.life){
    const v=e.o.position,[x,z]=islands[e.home],d=distance(v.x,v.z);
-   const chase=distance(x,z)<6.65&&distance(e.x,e.z)<5.2;
-   const a=Math.atan2((chase?pos.x:e.x+sin(phi))-v.x,(chase?pos.z:e.z+cos(phi))-v.z);
-   const speed=e.stun>0?-2.8:chase?e.kind?2.45:1.55:.72;
+   const lure=fox.lure(e),chase=!lure&&distance(x,z)<6.65&&distance(e.x,e.z)<5.2;
+   const target=lure||(chase?pos:null);
+   const a=Math.atan2((target?target.x:e.x+sin(phi))-v.x,(target?target.z:e.z+cos(phi))-v.z);
+   const speed=e.stun>0?-2.8:target?e.kind?2.45:1.55:.72;
    const u=v.x+sin(a)*speed*dt,w=v.z+cos(a)*speed*dt;
    if(hypot(u-x,w-z)<6.4){v.x=u;v.z=w}
    e.stun=Math.max(0,e.stun-dt);
@@ -434,6 +561,6 @@ function createSky(api){
  }
  reset();
  const pendingLoot=()=>drops.map(({position:v})=>[v.x,v.z,1]);
- return {spawn:[0,0],pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
+ return {spawn:[0,0],secondary:fox.secondary,pendingLoot,shots,valid,update,cast,act,pulse,reset,get flying(){return !!flight},
   hud:()=>spider.hud()||state.seals.map(b=>b?'◆':'◇').join('')}
 }
