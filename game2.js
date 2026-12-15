@@ -593,7 +593,10 @@ $('pause').onclick=e=>{if(e.detail===0&&play)menu()};
 $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×':'♫';tone(440)};
 $('act').onpointerdown=e=>{if(play&&e.button===0)action()?.fn()};
 $('act').onclick=e=>{if(play&&e.detail===0)action()?.fn()};
-$('pulse').onpointerdown=pulse;$('jump').onpointerdown=jump;
+for(const [id,fn] of Object.entries({pulse,jump})){
+ $(id).onpointerdown=e=>{if(play&&e.button===0)fn()};
+ $(id).onclick=e=>{if(play&&e.detail===0)fn()}
+}
 window.onkeydown=e=>{if(!play)return;keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyE')action()?.fn();if(e.code=='Space'){e.preventDefault();jump()}if(e.code=='KeyF')pulse();if(e.code=='KeyR')foam.cast();if(e.code=='Escape')menu()};
 window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>{if(play)menu()};
 let canvas=$('view');canvas.onpointerdown=e=>{if(play&&!drag){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}}};
